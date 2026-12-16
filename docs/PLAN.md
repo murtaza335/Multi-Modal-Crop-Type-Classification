@@ -5,12 +5,16 @@ Deadline / submission date: **TBD** (add here once known, then back-plan the pha
 
 ## Phase 0 — Setup
 - [x] Context files (AGENTS.md, docs/), repo skeleton, `pyproject.toml`
-- [ ] Git repo + shared remote (GitHub), everyone can push to branches
-- [ ] Every member: `uv sync` works, `earthengine authenticate` works, shared GEE Cloud project chosen
+- [x] Local Git repo and shared GitHub remote verified
+- [x] Python 3.12 and `uv sync --locked` verified in this checkout
+- [x] Raw survey workbook available locally and excluded from Git
+- [ ] Confirm every team member can push to a branch and run `uv sync --locked`
+- [ ] Choose a shared Earth Engine-enabled Google Cloud project and verify each member can authenticate and run an Earth Engine request
 - [ ] Owners assigned to phases below
 
 ## Phase 1 — Label cleaning (owner: ?)
 Goal: `data/interim/labels.parquet`, one clean row per usable point. See `docs/DATA.md` for the rules.
+- [x] Trim `Description` and `Stage` and preserve missing growth stages in `data/interim/survey_text.parquet`
 - [ ] Load xlsx, parse survey date from `ID`; flag the ~2,085 rows without an ID date
 - [ ] Crop-name mapping table `src/crop/label_map.csv` (397 raw descriptions → canonical names)
 - [ ] Level-1 (`land_class`) and level-2 (`crop`) labels; merge classes < ~300 clean points into `other`

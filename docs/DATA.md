@@ -82,6 +82,7 @@ Columns: `point_id, season, province, district, route_id, survey_date, lat, lon,
 
 | Path | Produced by | Content |
 |---|---|---|
+| `data/interim/survey_text.parquet` | `scripts/01_clean_survey_text.py` | Trimmed `description` and optional `stage_raw` metadata, in workbook row order |
 | `data/interim/labels.parquet` | `scripts/01_clean_labels.py` | Clean labels |
 | `data/interim/dev_sample.parquet` | `scripts/01_clean_labels.py` | ~20k stratified sample |
 | `data/features/{season}/{district}.csv` | GEE export | Monthly S1/S2 features per point |

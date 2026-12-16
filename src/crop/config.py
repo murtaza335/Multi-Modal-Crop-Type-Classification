@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
 RAW_SURVEY = DATA / "raw" / "survey_2022_23.xlsx"
 INTERIM = DATA / "interim"
+SURVEY_TEXT = INTERIM / "survey_text.parquet"
 FEATURES = DATA / "features"
 PROCESSED = DATA / "processed"
 RESULTS = ROOT / "results"
