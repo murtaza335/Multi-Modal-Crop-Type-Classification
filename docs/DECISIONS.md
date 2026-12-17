@@ -36,6 +36,7 @@ Changing an earlier decision = a new entry that references the old one.
 - **Sentinel-1: IW, VV and VH in dB plus VH-VV; one orbit direction per district and season** (the one with more images), so the series is consistent within a district. Monthly median.
 - **Missing months stay empty (NaN)**, never filled; tree models can handle them.
 - **Points are sent to Earth Engine in chunks of 300**, results saved locally per district and season, so no Earth Engine table asset is uploaded. Files go in `data/features/dev/` or `data/features/full/` with the settings used in `extraction_settings.json`; the script refuses to mix settings.
+- **Model inputs are only the `s1_*` / `s2_*` feature columns.** `lat`, `lon`, `district`, `province` and `orbit_pass` (constant within a district and season) are kept as metadata only, because they would let a model recognise places instead of crops.
 - Not built yet: single-date features near the survey date (RQ2).
 
 ## Open questions

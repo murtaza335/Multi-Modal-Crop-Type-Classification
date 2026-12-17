@@ -40,7 +40,7 @@ Goal: `data/interim/labels.parquet`, one clean row per usable point. See `docs/D
 **Done when:** every labelled point has a feature row (or a recorded reason it doesn't).
 
 ## Phase 3 — Dataset + temporal features (owner: ?)
-- [ ] Join features to labels; missing-month handling (NaNs allowed for tree models; record % missing per month)
+- [x] Join features to labels (`scripts/04_build_dataset.py`); NaNs kept for tree models; % missing per month saved to `results/feature_missing_{season}.csv`. Model inputs are exactly the `s1_*`/`s2_*` feature columns: `lat`, `lon`, `district`, `orbit_pass` and `stage` are never inputs
 - [ ] Per-band stats: max, min, mean, std, amplitude, slope
 - [ ] Feature-set definitions: `s2`, `s1`, `fused` × `season_series`, `single_date`
 

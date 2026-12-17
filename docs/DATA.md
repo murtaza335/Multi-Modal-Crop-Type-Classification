@@ -108,4 +108,6 @@ Columns: `point_id, source_id, source_row, season, province, district, survey_da
 | `data/interim/dev_sample.parquet` | `scripts/01_clean_labels.py` | ~20k stratified sample |
 | `data/features/{dev\|full}/{season}/{district}.csv` | `scripts/03_extract_features.py` | Monthly S1/S2 features per point (`point_id`, `s1_orbit`, then feature columns) |
 | `data/features/{dev\|full}/extraction_settings.json` | `scripts/03_extract_features.py` | Settings the files were made with |
-| `data/processed/{season}.parquet` | `scripts/04_build_dataset.py` | Model-ready table |
+| `data/processed/{season}.parquet` | `scripts/04_build_dataset.py` | Model-ready table: metadata columns, then the season's feature columns |
+| `data/processed/dev_{season}.parquet` | `scripts/04_build_dataset.py --dev` | Same, development sample only |
+| `results/feature_missing_{season}.csv` | `scripts/04_build_dataset.py` | Share of points with no clear observation per month |
