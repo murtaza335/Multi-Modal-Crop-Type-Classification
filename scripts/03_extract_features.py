@@ -5,6 +5,7 @@ Examples:
   uv run python scripts/03_extract_features.py --max-districts 1          # quick test on the dev sample
   uv run python scripts/03_extract_features.py                            # whole dev sample
   uv run python scripts/03_extract_features.py --input full               # all usable points
+  uv run python scripts/03_extract_features.py --input full --shard 0/4   # one of 4 parallel workers
 Existing district files are skipped, so an interrupted run can simply be started again.
 """
 
@@ -38,7 +39,8 @@ def check_settings(folder: Path, force: bool) -> None:
             f"{settings_file} differs from the current settings. Re-run with --force to redo all."
         )
     folder.mkdir(parents=True, exist_ok=True)
-    settings_file.write_text(json.dumps(current, indent=2))
+    if not settings_file.exists():
+        settings_file.write_text(json.dumps(current, indent=2))
 
 
 def main() -> None:
@@ -51,7 +53,11 @@ def main() -> None:
     parser.add_argument("--max-districts", type=int, help="stop after this many district files")
     parser.add_argument("--chunk-size", type=int, default=EE_CHUNK_POINTS)
     parser.add_argument("--force", action="store_true", help="redo files that already exist")
+    parser.add_argument(
+        "--shard", default="0/1", help="K/N: this worker takes every N-th district file (K from 0)"
+    )
     args = parser.parse_args()
+    shard, shards = (int(part) for part in args.shard.split("/"))
 
     points = pd.read_parquet(DEV_SAMPLE if args.input == "dev" else LABELS)
     if args.season:
@@ -63,7 +69,9 @@ def main() -> None:
     ee = init_ee()
 
     done = failed = skipped = 0
-    for (season, district), group in points.groupby(["season", "district"], sort=True):
+    # Largest districts first, dealt out round-robin so every worker gets a similar load.
+    groups = sorted(points.groupby(["season", "district"]), key=lambda item: (-len(item[1]), item[0]))
+    for (season, district), group in groups[shard::shards]:
         path = output_path(args.input, season, district)
         if path.exists() and not args.force:
             skipped += 1
