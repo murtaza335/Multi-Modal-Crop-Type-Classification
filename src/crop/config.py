@@ -7,6 +7,11 @@ DATA = ROOT / "data"
 RAW_SURVEY = DATA / "raw" / "survey_2022_23.xlsx"
 INTERIM = DATA / "interim"
 SURVEY_TEXT = INTERIM / "survey_text.parquet"
+SURVEY_TIMESTAMP_IDS = INTERIM / "survey_timestamp_ids.parquet"
+LABEL_MAP = ROOT / "src" / "crop" / "label_map.csv"
+LABELS = INTERIM / "labels.parquet"
+LABELS_EXCLUDED = INTERIM / "labels_excluded.parquet"
+DEV_SAMPLE = INTERIM / "dev_sample.parquet"
 FEATURES = DATA / "features"
 PROCESSED = DATA / "processed"
 RESULTS = ROOT / "results"
@@ -16,6 +21,9 @@ SEED = 42
 N_FOLDS = 5
 DEV_SAMPLE_SIZE = 20_000
 MIN_CLASS_POINTS = 300  # classes below this (per season) merge into "other"
+
+# Rough bounding box around Pakistan (lat_min, lat_max, lon_min, lon_max); a first sanity screen only.
+PAKISTAN_BBOX = (23.0, 37.5, 60.5, 78.0)
 
 # Feature windows follow the label's season (inclusive month ranges).
 SEASON_WINDOWS = {

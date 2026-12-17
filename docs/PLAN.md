@@ -15,14 +15,15 @@ Deadline / submission date: **TBD** (add here once known, then back-plan the pha
 ## Phase 1 — Label cleaning (owner: ?)
 Goal: `data/interim/labels.parquet`, one clean row per usable point. See `docs/DATA.md` for the rules.
 - [x] Trim `Description` and `Stage` and preserve missing growth stages in `data/interim/survey_text.parquet`
-- [ ] Load xlsx, parse survey date from `ID`; flag the ~2,085 rows without an ID date
-- [ ] Crop-name mapping table `src/crop/label_map.csv` (397 raw descriptions → canonical names)
-- [ ] Level-1 (`land_class`) and level-2 (`crop`) labels; merge classes < ~300 clean points into `other`
-- [ ] Drop exact duplicates and ambiguous rows; coordinate sanity check (inside Pakistan, inside its district)
-- [ ] Recover `route_id` from `ID`
+- [x] Extract the 2,085 Rabi rows with timestamp IDs for review
+- [x] Parse survey dates from the seven-part IDs and timestamp IDs (`parse_survey_date`)
+- [~] Crop-name mapping table `src/crop/label_map.csv` (395 trimmed descriptions → canonical names; needs review)
+- [x] Level-1 (`land_class`) and level-2 (`crop`) labels. The < 300 → `other` merge is made inside training folds (Phase 4), not stored
+- [x] Set aside repeated points and non-crop rows; points checked inside Pakistan and inside their districts (district check done by hand by the project owner, 2026-12-18)
+- [x] `route_id` dropped: the ID parts do not define a route (see DECISIONS 2026-12-18)
 - [ ] Spot-check 200 random records; record findings in DATA.md
-- [ ] 20k stratified development sample (by season × class × province)
-- [ ] Tests for date parsing and name mapping
+- [x] 20k stratified development sample (by season × label × province)
+- [x] Tests for date parsing and name mapping (`tests/test_cleaning.py`)
 
 **Done when:** label counts per season/class match DATA.md expectations and the tests pass.
 
