@@ -30,10 +30,18 @@ Changing an earlier decision = a new entry that references the old one.
 - **Rows set aside go to `labels_excluded.parquet`** with a reason, so `labels.parquet` holds only usable rows.
 - **Apple chilli, apple chilly and apple grass are treated as mixed.** `FODDER KIRING`, `HARDAL` and `Jinber Khashak` fall into `other` under the 300 rule.
 
+## 2026-12-18 · Earth Engine feature extraction (defaults, change by a new entry)
+- **Circle around each point: 20 m radius**, median of the pixels inside; plus `s2_ndvi_buffer_std` (spread of season-median NDVI inside the circle) as a heterogeneity measure.
+- **Sentinel-2 cloud masking: Cloud Score+** (`cs_cdf` >= 0.6) on `S2_SR_HARMONIZED`. Bands B2-B8A, B11, B12 plus NDVI, EVI, NDWI; monthly median of clear images.
+- **Sentinel-1: IW, VV and VH in dB plus VH-VV; one orbit direction per district and season** (the one with more images), so the series is consistent within a district. Monthly median.
+- **Missing months stay empty (NaN)**, never filled; tree models can handle them.
+- **Points are sent to Earth Engine in chunks of 300**, results saved locally per district and season, so no Earth Engine table asset is uploaded. Files go in `data/features/dev/` or `data/features/full/` with the settings used in `extraction_settings.json`; the script refuses to mix settings.
+- Not built yet: single-date features near the survey date (RQ2).
+
 ## Open questions
-- [ ] Buffer radius for point medians (20 m? 30 m?) — check against typical field size.
-- [ ] S2 cloud masking: SCL vs Cloud Score+.
-- [ ] S1: mix ascending/descending orbits or pick one per district?
+- [~] Buffer radius for point medians (20 m? 30 m?) — check against typical field size. Default chosen 2026-12-18 (see above); revisit if results are poor.
+- [~] S2 cloud masking: SCL vs Cloud Score+. Default chosen 2026-12-18 (see above); revisit if results are poor.
+- [~] S1: mix ascending/descending orbits or pick one per district? Default chosen 2026-12-18 (see above); revisit if results are poor.
 - [ ] Exact "other" threshold per season (~300 points).
 - [ ] Fate of the 2,085 rows without an ID date.
 - [ ] Grouping: district vs route — district is the plan; route-grouped CV could be an extra comparison.

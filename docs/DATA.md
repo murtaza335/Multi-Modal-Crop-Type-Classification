@@ -106,5 +106,6 @@ Columns: `point_id, source_id, source_row, season, province, district, survey_da
 | `data/interim/labels.parquet` | `scripts/01_clean_labels.py` | Clean labels, both seasons, usable rows |
 | `data/interim/labels_excluded.parquet` | `scripts/01_clean_labels.py` | Rows set aside, with `exclude_reason` |
 | `data/interim/dev_sample.parquet` | `scripts/01_clean_labels.py` | ~20k stratified sample |
-| `data/features/{season}/{district}.csv` | GEE export | Monthly S1/S2 features per point |
+| `data/features/{dev\|full}/{season}/{district}.csv` | `scripts/03_extract_features.py` | Monthly S1/S2 features per point (`point_id`, `s1_orbit`, then feature columns) |
+| `data/features/{dev\|full}/extraction_settings.json` | `scripts/03_extract_features.py` | Settings the files were made with |
 | `data/processed/{season}.parquet` | `scripts/04_build_dataset.py` | Model-ready table |
