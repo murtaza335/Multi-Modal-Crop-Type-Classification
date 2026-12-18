@@ -2,6 +2,7 @@
 
 Reads data/processed/{season}.parquet (dev_{season}.parquet with --dev), writes the folds next to it and
 the metrics to results/cv/. Inputs are all monthly features plus season statistics (fused, season series).
+With --oversampling-experiment, compares both forests on district folds in results/cv/oversampling/.
 """
 
 import argparse
@@ -12,11 +13,12 @@ import pandas as pd
 
 from crop.config import LABELS, MIN_CLASS_POINTS, N_FOLDS, PROCESSED, RESULTS, SEED
 from crop.cv import SCHEMES, make_folds
-from crop.experiment import run_scheme
+from crop.experiment import OVERSAMPLING_MULTIPLIER, run_scheme
 from crop.models import MODELS
 from crop.temporal import model_input_names
 
 SEASONS = ["Rabi", "Kharif"]
+OVERSAMPLING_TARGETS = {"Rabi": "Onion", "Kharif": "Millet"}
 
 
 def main() -> None:
@@ -25,11 +27,19 @@ def main() -> None:
     )
     parser.add_argument("--dev", action="store_true", help="use the 20k development sample")
     parser.add_argument("--season", choices=SEASONS, action="append", help="default: both")
-    parser.add_argument("--models", default="baseline,rf", help=f"comma list from {sorted(MODELS)}")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--models", default="baseline,rf", help=f"comma list from {sorted(MODELS)}")
+    mode.add_argument(
+        "--oversampling-experiment",
+        action="store_true",
+        help="compare weighted RF with and without rare-crop oversampling on district folds",
+    )
     args = parser.parse_args()
 
     prefix = "dev_" if args.dev else ""
     out = RESULTS / "cv"
+    if args.oversampling_experiment:
+        out /= "oversampling"
     out.mkdir(parents=True, exist_ok=True)
     full_counts = pd.read_parquet(LABELS, columns=["season"]).season.value_counts()
 
@@ -39,19 +49,26 @@ def main() -> None:
         columns = model_input_names(season)
 
         folds = make_folds(table)
-        folds.to_parquet(PROCESSED / f"{prefix}folds_{season}.parquet", index=False)
+        schemes = SCHEMES
+        runs = [(name, name, None) for name in args.models.split(",")]
+        if args.oversampling_experiment:
+            schemes = ["district"]
+            runs = [("rf", "rf", None), ("rf_oversampled", "rf", OVERSAMPLING_TARGETS[season])]
+        else:
+            folds.to_parquet(PROCESSED / f"{prefix}folds_{season}.parquet", index=False)
 
         rows, classes, confusions = [], [], {}
-        for scheme in SCHEMES:
-            for name in args.models.split(","):
+        for scheme in schemes:
+            for name, model, target in runs:
                 print(f"{season} | {scheme} folds | {name}", flush=True)
                 result = run_scheme(
                     table,
                     columns,
                     folds[f"{scheme}_fold"].to_numpy(),
-                    MODELS[name],
+                    MODELS[model],
                     MIN_CLASS_POINTS,
                     int(full_counts[season]),
+                    oversample_class=target,
                 )
                 key = dict(season=season, scheme=scheme, model=name)
                 rows.append(result["folds"].assign(**key))
@@ -78,9 +95,16 @@ def main() -> None:
             seed=SEED,
             min_class_points=MIN_CLASS_POINTS,
             n_features=len(columns),
-            models=args.models.split(","),
+            models=[name for name, _, _ in runs],
             run_at=datetime.now().isoformat(timespec="seconds"),
         )
+        if args.oversampling_experiment:
+            config["oversampling"] = dict(
+                target=OVERSAMPLING_TARGETS[season],
+                multiplier=OVERSAMPLING_MULTIPLIER,
+                seed_by_fold="seed + fold (zero-indexed)",
+            )
+            config["rf_params"] = MODELS["rf"]().get_params()
         (out / f"{prefix}{season}_config.json").write_text(json.dumps(config, indent=2))
         print(f"\n{season} summary (mean, std over folds)\n{summary.to_string()}\n")
 

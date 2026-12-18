@@ -2,7 +2,7 @@
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import accuracy_score, cohen_kappa_score, f1_score
+from sklearn.metrics import accuracy_score, cohen_kappa_score, f1_score, precision_recall_fscore_support
 
 OTHER = "other"
 
@@ -31,7 +31,10 @@ def score(y_true: pd.Series, y_pred: np.ndarray, classes: list[str]) -> dict:
     }
 
 
-def per_class_f1(y_true: pd.Series, y_pred: np.ndarray, classes: list[str]) -> pd.DataFrame:
-    f1 = f1_score(y_true, y_pred, labels=classes, average=None, zero_division=0)
-    support = y_true.value_counts().reindex(classes).fillna(0).astype(int)
-    return pd.DataFrame({"class": classes, "f1": f1, "support": support.to_numpy()})
+def per_class_scores(y_true: pd.Series, y_pred: np.ndarray, classes: list[str]) -> pd.DataFrame:
+    precision, recall, f1, support = precision_recall_fscore_support(
+        y_true, y_pred, labels=classes, zero_division=0
+    )
+    return pd.DataFrame(
+        {"class": classes, "f1": f1, "support": support, "precision": precision, "recall": recall}
+    )

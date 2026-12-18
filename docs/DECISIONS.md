@@ -53,3 +53,18 @@ Changing an earlier decision = a new entry that references the old one.
 - [ ] Exact "other" threshold per season (~300 points).
 - [ ] Fate of the 2,085 rows without an ID date.
 - [ ] Grouping: district vs route — district is the plan; route-grouped CV could be an extra comparison.
+
+## 2026-12-19 · Rare-crop oversampling experiment
+
+- Compare the existing class-weighted Random Forest with the same forest trained on randomly duplicated
+  onion rows for Rabi and millet rows for Kharif. Double the target count by sampling with replacement
+  within each training fold, after deciding which labels to keep using the original training counts.
+- Use the existing five district folds for both arms and score the original held-out rows. Add precision
+  and recall to the per-class results to measure whether gains in detection come with more false positives.
+- Run `uv run python scripts/05_train_cv.py --oversampling-experiment` for both seasons. Add `--dev` for
+  a smoke test. Results are written to `results/cv/oversampling/`.
+- On the full data, pooled millet F1 rose from 0.076 to 0.115 and improved in all five folds, with
+  recall rising from 4.7% to 7.9%. Pooled onion F1 moved from 0.297 to 0.301, with recall rising
+  from 18.2% to 19.1% and precision dropping from 81.1% to 71.1%.
+- Mean macro-F1 moved from 0.5495 to 0.5553 in Rabi and from 0.5301 to 0.5320 in Kharif. Mean
+  Cohen's kappa moved from 0.6765 to 0.6797 in Rabi and from 0.7706 to 0.7702 in Kharif.

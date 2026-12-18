@@ -48,6 +48,7 @@ Goal: `data/interim/labels.parquet`, one clean row per usable point. See `docs/D
 - [x] CV module: district-grouped 5-fold (main) and random 5-fold (comparison); same folds reused across models
 - [~] Baseline (majority class) and Random Forest done on the dev sample; XGBoost, LightGBM, CatBoost, tuning inside folds still to do
 - [~] Metrics: macro-F1, kappa, per-class F1, confusion matrices done; paired comparison across folds still to do
+- [x] Compare training-fold random oversampling with the weighted Random Forest on the full district folds for Rabi onion and Kharif millet ([results](../results/cv/oversampling/))
 - [ ] Ablations (RQ1, RQ2) per season
 - [ ] Stretch: leave-one-province-out; stacking ensemble
 
