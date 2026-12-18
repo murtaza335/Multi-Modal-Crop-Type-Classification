@@ -30,3 +30,8 @@ SEASON_WINDOWS = {
     "Rabi": ("2022-11-01", "2023-04-30"),
     "Kharif": ("2023-05-01", "2023-10-31"),
 }
+
+# Earth Engine feature extraction (changing any of these means re-extracting everything).
+BUFFER_M = 20  # radius of the circle around each point; its median is the feature value
+CLOUD_SCORE_MIN = 0.6  # keep Sentinel-2 pixels with Cloud Score+ cs_cdf at or above this
+EE_CHUNK_POINTS = 300  # points sent to Earth Engine per request

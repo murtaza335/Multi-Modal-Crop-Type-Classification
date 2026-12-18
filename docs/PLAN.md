@@ -28,26 +28,26 @@ Goal: `data/interim/labels.parquet`, one clean row per usable point. See `docs/D
 **Done when:** label counts per season/class match DATA.md expectations and the tests pass.
 
 ## Phase 2 — Feature extraction in Earth Engine (owner: ?) — start early, it is the slow part
-- [ ] Upload points (dev sample first) as an EE table asset
-- [ ] S2: SR harmonized, cloud mask (SCL or Cloud Score+), monthly median, bands + NDVI/EVI/NDWI
-- [ ] S1: GRD IW, VV, VH, VH/VV ratio, monthly median (dB), consistent orbit handling
-- [ ] Buffer median per point (e.g. 20–30 m) + buffer heterogeneity flag
-- [ ] Season windows: Rabi Nov 2022–Apr 2023, Kharif May–Oct 2023
+- [x] Send points (dev sample first) to Earth Engine in chunks; no table asset needed
+- [x] S2: SR harmonized, Cloud Score+ mask, monthly median, bands + NDVI/EVI/NDWI
+- [x] S1: GRD IW, VV, VH, VH/VV ratio, monthly median (dB), one orbit direction per district and season
+- [x] Buffer median per point (20 m) + buffer heterogeneity (`s2_ndvi_buffer_std`)
+- [x] Season windows: Rabi Nov 2022–Apr 2023, Kharif May–Oct 2023
 - [ ] Single-date features (nearest clear image to survey date) for RQ2
-- [ ] Batch export by district × season; idempotent; failure log
+- [x] Batch export by district × season; idempotent; failure log (`scripts/03_extract_features.py`; tried on one district only)
 - [ ] Scale to all points
 
 **Done when:** every labelled point has a feature row (or a recorded reason it doesn't).
 
 ## Phase 3 — Dataset + temporal features (owner: ?)
-- [ ] Join features to labels; missing-month handling (NaNs allowed for tree models; record % missing per month)
-- [ ] Per-band stats: max, min, mean, std, amplitude, slope
+- [x] Join features to labels (`scripts/04_build_dataset.py`); NaNs kept for tree models; % missing per month saved to `results/feature_missing_{season}.csv`. Model inputs are exactly the `s1_*`/`s2_*` feature columns: `lat`, `lon`, `district`, `orbit_pass` and `stage` are never inputs
+- [x] Per-band stats: max, min, mean, std, amplitude, slope (`src/crop/temporal.py`, added to the season tables; 96 columns per season)
 - [ ] Feature-set definitions: `s2`, `s1`, `fused` × `season_series`, `single_date`
 
 ## Phase 4 — Modelling + validation (owner: ?)
-- [ ] CV module: district-grouped 5-fold (main) and random 5-fold (comparison); same folds reused across models
-- [ ] Baseline (majority class), Random Forest, XGBoost, LightGBM, CatBoost — class weights, tuning inside folds
-- [ ] Metrics: macro-F1, kappa, per-class F1, confusion matrices; paired comparison across folds
+- [x] CV module: district-grouped 5-fold (main) and random 5-fold (comparison); same folds reused across models
+- [~] Baseline (majority class) and Random Forest done on the dev sample; XGBoost, LightGBM, CatBoost, tuning inside folds still to do
+- [~] Metrics: macro-F1, kappa, per-class F1, confusion matrices done; paired comparison across folds still to do
 - [ ] Ablations (RQ1, RQ2) per season
 - [ ] Stretch: leave-one-province-out; stacking ensemble
 

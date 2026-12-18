@@ -1,0 +1,15 @@
+{
+  "season": "Rabi",
+  "dev": false,
+  "n_points": 43834,
+  "n_districts": 64,
+  "n_folds": 5,
+  "seed": 42,
+  "min_class_points": 300,
+  "n_features": 193,
+  "models": [
+    "baseline",
+    "rf"
+  ],
+  "run_at": "2026-12-18T09:18:50"
+}

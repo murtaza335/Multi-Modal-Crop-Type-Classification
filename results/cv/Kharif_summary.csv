@@ -1,0 +1,7 @@
+,,macro_f1,macro_f1,kappa,kappa,accuracy,accuracy
+,,mean,std,mean,std,mean,std
+scheme,model,,,,,,
+district,baseline,0.031,0.002,0.0,0.0,0.392,0.023
+district,rf,0.53,0.036,0.771,0.019,0.818,0.016
+random,baseline,0.031,0.0,0.0,0.0,0.393,0.0
+random,rf,0.672,0.004,0.817,0.002,0.854,0.001
