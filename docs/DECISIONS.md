@@ -37,6 +37,7 @@ Changing an earlier decision = a new entry that references the old one.
 - **Missing months stay empty (NaN)**, never filled; tree models can handle them.
 - **Points are sent to Earth Engine in chunks of 300**, results saved locally per district and season, so no Earth Engine table asset is uploaded. Files go in `data/features/dev/` or `data/features/full/` with the settings used in `extraction_settings.json`; the script refuses to mix settings.
 - **Model inputs are only the `s1_*` / `s2_*` feature columns.** `lat`, `lon`, `district`, `province` and `orbit_pass` (constant within a district and season) are kept as metadata only, because they would let a model recognise places instead of crops.
+- **Season summary measures (2026-12-18).** For each of the 16 bands (13 S2 incl. NDVI/EVI/NDWI, 3 S1) six statistics over the season's months, named `{sensor}_{band}_{stat}`: `max`, `min`, `mean`, `std` (population), `amp` (max - min), `slope` (least-squares change per month). Missing months are skipped; a statistic is NaN if too few months remain. They use only the point's own values, so computing them before the CV split cannot leak. Added to `data/processed/{season}.parquet` by `04_build_dataset.py` (97 monthly + 96 summary columns; `crop.temporal.model_input_names`). Summary columns belong to the `season_series` feature sets only.
 - Not built yet: single-date features near the survey date (RQ2).
 
 ## Open questions

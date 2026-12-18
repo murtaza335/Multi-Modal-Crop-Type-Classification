@@ -12,6 +12,7 @@ import pandas as pd
 
 from crop.config import DEV_SAMPLE, LABELS, PROCESSED, RESULTS
 from crop.dataset import build_season_table, load_features, missing_by_month, without_features
+from crop.temporal import add_band_stats
 
 SEASONS = ["Rabi", "Kharif"]
 
@@ -37,7 +38,7 @@ def main() -> None:
         features = load_features("full", season)
         table = build_season_table(labels, features, season)
         missing_rows = without_features(table)
-        write_parquet(table, PROCESSED / f"{prefix}{season}.parquet")
+        write_parquet(add_band_stats(table, season), PROCESSED / f"{prefix}{season}.parquet")
         report = missing_by_month(table, season)
         RESULTS.mkdir(exist_ok=True)
         report.to_csv(RESULTS / f"{prefix}feature_missing_{season}.csv", index=False)
