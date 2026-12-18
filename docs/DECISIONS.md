@@ -40,6 +40,12 @@ Changing an earlier decision = a new entry that references the old one.
 - **Season summary measures (2026-12-18).** For each of the 16 bands (13 S2 incl. NDVI/EVI/NDWI, 3 S1) six statistics over the season's months, named `{sensor}_{band}_{stat}`: `max`, `min`, `mean`, `std` (population), `amp` (max - min), `slope` (least-squares change per month). Missing months are skipped; a statistic is NaN if too few months remain. They use only the point's own values, so computing them before the CV split cannot leak. Added to `data/processed/{season}.parquet` by `04_build_dataset.py` (97 monthly + 96 summary columns; `crop.temporal.model_input_names`). Summary columns belong to the `season_series` feature sets only.
 - Not built yet: single-date features near the survey date (RQ2).
 
+### Cross-validation setup (2026-12-18)
+- **Folds:** 5 folds, assigned once with `SEED = 42` and saved as `data/processed/folds_{season}.parquet` (`district_fold`, `random_fold`). District folds use `StratifiedGroupKFold` (groups = district, stratified on `label`); random folds use `StratifiedKFold`. Every model uses the same folds. Headline numbers are the district folds; random folds are reported next to them as the leakage measure.
+- **"Other" rule inside each fold:** a class is kept if the training rows hold at least `300 x n_train / n_full_season` examples (the 300-point rule scaled to the training share and to the sample size, so it means the same on the 20k dev sample and on all points). Everything else, in train and test, becomes `other`; decided from training labels only.
+- **Metrics:** macro-F1 (over classes present in the fold's truth or predictions), Cohen's kappa, accuracy (shown, never alone), per-class F1, pooled confusion matrix. Written to `results/cv/`.
+- **First models:** majority-class baseline and Random Forest (300 trees, balanced subsample class weights, NaN handled natively). Inputs: all monthly features + season statistics (fused, season series); feature-set ablations come later.
+
 ## Open questions
 - [~] Buffer radius for point medians (20 m? 30 m?) — check against typical field size. Default chosen 2026-12-18 (see above); revisit if results are poor.
 - [~] S2 cloud masking: SCL vs Cloud Score+. Default chosen 2026-12-18 (see above); revisit if results are poor.

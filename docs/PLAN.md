@@ -45,9 +45,9 @@ Goal: `data/interim/labels.parquet`, one clean row per usable point. See `docs/D
 - [ ] Feature-set definitions: `s2`, `s1`, `fused` × `season_series`, `single_date`
 
 ## Phase 4 — Modelling + validation (owner: ?)
-- [ ] CV module: district-grouped 5-fold (main) and random 5-fold (comparison); same folds reused across models
-- [ ] Baseline (majority class), Random Forest, XGBoost, LightGBM, CatBoost — class weights, tuning inside folds
-- [ ] Metrics: macro-F1, kappa, per-class F1, confusion matrices; paired comparison across folds
+- [x] CV module: district-grouped 5-fold (main) and random 5-fold (comparison); same folds reused across models
+- [~] Baseline (majority class) and Random Forest done on the dev sample; XGBoost, LightGBM, CatBoost, tuning inside folds still to do
+- [~] Metrics: macro-F1, kappa, per-class F1, confusion matrices done; paired comparison across folds still to do
 - [ ] Ablations (RQ1, RQ2) per season
 - [ ] Stretch: leave-one-province-out; stacking ensemble
 
