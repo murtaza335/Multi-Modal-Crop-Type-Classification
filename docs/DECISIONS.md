@@ -53,3 +53,16 @@ Changing an earlier decision = a new entry that references the old one.
 - [ ] Exact "other" threshold per season (~300 points).
 - [ ] Fate of the 2,085 rows without an ID date.
 - [ ] Grouping: district vs route — district is the plan; route-grouped CV could be an extra comparison.
+
+## 2026-12-19 · Gradient boosting on original survey rows
+
+- Compare LightGBM, CatBoost and XGBoost with the saved weighted Random Forest on identical district
+  folds and 193 seasonal features. Check saved fold assignments before training. Keep missing values.
+- Fit label encoding and inverse-frequency sample weights on the merged training labels of each fold.
+  Each survey point appears once in its original training partition. Use fixed settings for this first
+  comparison (60 rounds, depth 5, learning rate 0.1, feature sampling 0.5). Tuning remains a separate step.
+- Run `uv run python scripts/05_train_cv.py --district-only --models lightgbm,catboost,xgboost`.
+  Add `--dev` for the development sample. Configurations, fold metrics, per-class F1 and pooled
+  confusion matrices are in `results/cv/district_lightgbm_catboost_xgboost/`.
+- The configuration records estimator constructor parameters. XGBoost's classifier changes its default
+  `binary:logistic` objective to `multi:softprob` at fit time for the multiclass labels in every fold.

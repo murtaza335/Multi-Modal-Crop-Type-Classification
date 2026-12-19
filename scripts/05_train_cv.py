@@ -13,7 +13,7 @@ import pandas as pd
 from crop.config import LABELS, MIN_CLASS_POINTS, N_FOLDS, PROCESSED, RESULTS, SEED
 from crop.cv import SCHEMES, make_folds
 from crop.experiment import run_scheme
-from crop.models import MODELS
+from crop.models import BOOSTERS, MODELS
 from crop.temporal import model_input_names
 
 SEASONS = ["Rabi", "Kharif"]
@@ -26,10 +26,17 @@ def main() -> None:
     parser.add_argument("--dev", action="store_true", help="use the 20k development sample")
     parser.add_argument("--season", choices=SEASONS, action="append", help="default: both")
     parser.add_argument("--models", default="baseline,rf", help=f"comma list from {sorted(MODELS)}")
+    parser.add_argument("--district-only", action="store_true", help="run only district-grouped CV")
     args = parser.parse_args()
 
     prefix = "dev_" if args.dev else ""
     out = RESULTS / "cv"
+    names = args.models.split(",")
+    if set(names) - MODELS.keys():
+        parser.error(f"choose models from {sorted(MODELS)}")
+    schemes = ["district"] if args.district_only else SCHEMES
+    if args.district_only or set(names).intersection(BOOSTERS):
+        out /= "_".join(schemes + names)
     out.mkdir(parents=True, exist_ok=True)
     full_counts = pd.read_parquet(LABELS, columns=["season"]).season.value_counts()
 
@@ -39,11 +46,15 @@ def main() -> None:
         columns = model_input_names(season)
 
         folds = make_folds(table)
-        folds.to_parquet(PROCESSED / f"{prefix}folds_{season}.parquet", index=False)
+        fold_path = PROCESSED / f"{prefix}folds_{season}.parquet"
+        if fold_path.exists() and set(names).intersection(BOOSTERS):
+            pd.testing.assert_frame_equal(folds, pd.read_parquet(fold_path))
+        else:
+            folds.to_parquet(fold_path, index=False)
 
         rows, classes, confusions = [], [], {}
-        for scheme in SCHEMES:
-            for name in args.models.split(","):
+        for scheme in schemes:
+            for name in names:
                 print(f"{season} | {scheme} folds | {name}", flush=True)
                 result = run_scheme(
                     table,
@@ -52,6 +63,7 @@ def main() -> None:
                     MODELS[name],
                     MIN_CLASS_POINTS,
                     int(full_counts[season]),
+                    balanced_boosting=name in BOOSTERS,
                 )
                 key = dict(season=season, scheme=scheme, model=name)
                 rows.append(result["folds"].assign(**key))
@@ -78,9 +90,17 @@ def main() -> None:
             seed=SEED,
             min_class_points=MIN_CLASS_POINTS,
             n_features=len(columns),
-            models=args.models.split(","),
+            models=names,
+            schemes=schemes,
             run_at=datetime.now().isoformat(timespec="seconds"),
         )
+        if set(names).intersection(BOOSTERS):
+            config["boosting_weights"] = "balanced per training fold after label merging"
+            config["boosting_params"] = {
+                name: {k: v for k, v in MODELS[name]().get_params().items() if pd.notna(v)}
+                for name in names
+                if name in BOOSTERS
+            }
         (out / f"{prefix}{season}_config.json").write_text(json.dumps(config, indent=2))
         print(f"\n{season} summary (mean, std over folds)\n{summary.to_string()}\n")
 

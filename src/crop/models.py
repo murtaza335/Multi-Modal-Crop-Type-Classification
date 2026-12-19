@@ -20,4 +20,55 @@ def random_forest() -> BaseEstimator:
     )
 
 
-MODELS = {"baseline": baseline, "rf": random_forest}
+BOOST_ROUNDS = 60
+
+
+def xgboost() -> BaseEstimator:
+    from xgboost import XGBClassifier
+
+    return XGBClassifier(
+        n_estimators=BOOST_ROUNDS,
+        learning_rate=0.1,
+        max_depth=5,
+        tree_method="hist",
+        max_bin=64,
+        colsample_bytree=0.5,
+        random_state=SEED,
+        n_jobs=6,
+    )
+
+
+def lightgbm() -> BaseEstimator:
+    from lightgbm import LGBMClassifier
+
+    return LGBMClassifier(
+        n_estimators=BOOST_ROUNDS,
+        learning_rate=0.1,
+        max_depth=5,
+        max_bin=63,
+        colsample_bytree=0.5,
+        random_state=SEED,
+        n_jobs=6,
+        verbosity=-1,
+        force_col_wise=True,
+    )
+
+
+def catboost() -> BaseEstimator:
+    from catboost import CatBoostClassifier
+
+    return CatBoostClassifier(
+        iterations=BOOST_ROUNDS,
+        learning_rate=0.1,
+        depth=5,
+        border_count=63,
+        rsm=0.5,
+        random_seed=SEED,
+        thread_count=6,
+        verbose=False,
+        allow_writing_files=False,
+    )
+
+
+BOOSTERS = {"xgboost": xgboost, "lightgbm": lightgbm, "catboost": catboost}
+MODELS = {"baseline": baseline, "rf": random_forest, **BOOSTERS}

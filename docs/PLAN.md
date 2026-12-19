@@ -46,7 +46,9 @@ Goal: `data/interim/labels.parquet`, one clean row per usable point. See `docs/D
 
 ## Phase 4 — Modelling + validation (owner: ?)
 - [x] CV module: district-grouped 5-fold (main) and random 5-fold (comparison); same folds reused across models
-- [~] Baseline (majority class) and Random Forest done on the dev sample; XGBoost, LightGBM, CatBoost, tuning inside folds still to do
+- [x] Majority baseline and Random Forest on development and full data
+- [x] Compare fixed-parameter LightGBM, CatBoost and XGBoost on original development and full data using district folds. [Results](../results/cv/district_lightgbm_catboost_xgboost/)
+- [ ] Tune models inside training folds
 - [~] Metrics: macro-F1, kappa, per-class F1, confusion matrices done; paired comparison across folds still to do
 - [ ] Ablations (RQ1, RQ2) per season
 - [ ] Stretch: leave-one-province-out; stacking ensemble
