@@ -27,6 +27,10 @@ def main() -> None:
     parser.add_argument("--season", choices=SEASONS, action="append", help="default: both")
     parser.add_argument("--models", default="baseline,rf", help=f"comma list from {sorted(MODELS)}")
     parser.add_argument("--district-only", action="store_true", help="run only district-grouped CV")
+    parser.add_argument("--smote-target", type=int, help="SMOTE classes below this size up to it (boosters)")
+    parser.add_argument(
+        "--weighting", choices=["balanced", "sqrt", "none"], default="balanced", help="booster sample weights"
+    )
     args = parser.parse_args()
 
     prefix = "dev_" if args.dev else ""
@@ -37,6 +41,8 @@ def main() -> None:
     schemes = ["district"] if args.district_only else SCHEMES
     if args.district_only or set(names).intersection(BOOSTERS):
         out /= "_".join(schemes + names)
+        if args.smote_target or args.weighting != "balanced":
+            out = out.with_name(f"{out.name}_smote{args.smote_target or 0}_{args.weighting}")
     out.mkdir(parents=True, exist_ok=True)
     full_counts = pd.read_parquet(LABELS, columns=["season"]).season.value_counts()
 
@@ -64,6 +70,8 @@ def main() -> None:
                     MIN_CLASS_POINTS,
                     int(full_counts[season]),
                     balanced_boosting=name in BOOSTERS,
+                    smote_target=args.smote_target,
+                    weighting=args.weighting,
                 )
                 key = dict(season=season, scheme=scheme, model=name)
                 rows.append(result["folds"].assign(**key))
@@ -95,7 +103,8 @@ def main() -> None:
             run_at=datetime.now().isoformat(timespec="seconds"),
         )
         if set(names).intersection(BOOSTERS):
-            config["boosting_weights"] = "balanced per training fold after label merging"
+            config["boosting_weights"] = f"{args.weighting} per training fold after label merging"
+            config["smote_target"] = args.smote_target
             config["boosting_params"] = {
                 name: {k: v for k, v in MODELS[name]().get_params().items() if pd.notna(v)}
                 for name in names

@@ -16,6 +16,7 @@ dependencies = [
     "earthengine-api>=1.0",
     "geopandas>=1.0",
     "matplotlib>=3.9",
+    "imbalanced-learn>=0.14.2",
 ]
 
 [dependency-groups]

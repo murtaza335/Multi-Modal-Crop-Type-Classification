@@ -10,6 +10,15 @@ from sklearn.utils.class_weight import compute_sample_weight
 
 from crop.cv import split_rows
 from crop.evaluation import fold_min_points, kept_classes, merge_rare, per_class_f1, score
+from crop.oversampling import smote_rows
+
+
+def class_weights(encoded: np.ndarray, weighting: str) -> np.ndarray | None:
+    """'balanced' = inverse frequency, 'sqrt' = its square root (softer), 'none' = equal weights."""
+    if weighting == "none":
+        return None
+    weights = compute_sample_weight("balanced", encoded)
+    return np.sqrt(weights) if weighting == "sqrt" else weights
 
 
 def run_scheme(
@@ -21,6 +30,8 @@ def run_scheme(
     n_full: int,
     *,
     balanced_boosting: bool = False,
+    smote_target: int | None = None,
+    weighting: str = "balanced",
 ) -> dict:
     """Train a fresh model per fold on its training rows, score on the held-out rows.
 
@@ -37,10 +48,13 @@ def run_scheme(
         model = make_model()
         if balanced_boosting:
             # XGBoost requires contiguous integer classes. CatBoost returns a column vector.
+            x_fit, y_fit = features.iloc[train], y_train
+            if smote_target:  # synthetic rows come from this fold's training rows only
+                x_fit, y_fit = smote_rows(x_fit, y_fit, smote_target)
             encoder = LabelEncoder()
-            encoded = encoder.fit_transform(y_train)
-            weights = compute_sample_weight("balanced", encoded)
-            model.fit(features.iloc[train], encoded, sample_weight=weights)
+            encoded = encoder.fit_transform(y_fit)
+            weights = class_weights(encoded, weighting)
+            model.fit(x_fit, encoded, sample_weight=weights)
             codes = np.asarray(model.predict(features.iloc[test])).reshape(-1)
             predicted = encoder.inverse_transform(codes.astype(int))
         else:
