@@ -1,0 +1,6 @@
+,,macro_f1,macro_f1,kappa,kappa,accuracy,accuracy
+,,mean,std,mean,std,mean,std
+scheme,model,,,,,,
+district,catboost,0.487,0.033,0.729,0.02,0.785,0.017
+district,lightgbm,0.565,0.038,0.779,0.018,0.823,0.015
+district,xgboost,0.557,0.038,0.775,0.018,0.82,0.015
