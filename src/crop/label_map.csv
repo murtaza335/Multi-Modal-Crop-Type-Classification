@@ -5,10 +5,10 @@ Alfalfa (Lucerne),Alfalfa,ok,
 Apple,Apple,ok,
 APPLE AND GRASS,Mixed / intercrop,mixed,
 APPLE aND MASH,Mixed / intercrop,mixed,
-APPLE CHILLI,Mixed / intercrop,mixed,decided 2026-12-18: treated as mixed
-APPLE CHILLY,Mixed / intercrop,mixed,decided 2026-12-18: treated as mixed
+APPLE CHILLI,Apple chilli,review,meaning or mixture unclear
+APPLE CHILLY,Apple chilly,review,meaning or mixture unclear
 Apple gourd,Apple gourd,ok,
-APPLE GRASS,Mixed / intercrop,mixed,decided 2026-12-18: treated as mixed
+APPLE GRASS,Apple grass,review,meaning or mixture unclear
 Applegourd,Apple gourd,ok,
 Apricot,Apricot,ok,
 APRICOT AND MAIZE,Mixed / intercrop,mixed,
@@ -57,7 +57,7 @@ Coconut,Coconut,ok,
 Cordamom,Cardamom,ok,
 Coriander,Coriander,ok,
 Cotton,Cotton,ok,
-Cotton Stalk Residues,Cotton stalk residues,exclude,not a crop; drop these rows
+Cotton Stalk Residues,Cotton stalk residues,review,"residue, not a growing crop"
 Cow pea,Cowpea,ok,
 CRICKET GROUND,Cricket ground,ok,
 Cucumber,Cucumber,ok,
@@ -85,7 +85,7 @@ FLOOD WATER,Flood water,ok,
 FODDER,Fodder,ok,
 Fodder,Fodder,ok,
 FODDER INITIAL(POOR),Fodder,ok,
-FODDER KIRING,Fodder kiring,ok,meaning unclear; falls into other (under 300)
+FODDER KIRING,Fodder kiring,review,meaning or mixture unclear
 Forest,Forest,ok,
 Garlic,Garlic,ok,
 Ginger,Ginger,ok,
@@ -111,7 +111,7 @@ GUAVA & MAZE,Mixed / intercrop,mixed,
 GUAVA & PASIMON,Mixed / intercrop,mixed,
 "GUAVA , SORGHUM",Mixed / intercrop,mixed,
 "GUAVA, LADY FINGER (30,70)",Mixed / intercrop,mixed,
-HARDAL,Hardal,ok,meaning unclear; falls into other (under 300)
+HARDAL,Hardal,review,meaning or mixture unclear
 HENNA,Henna,ok,
 IMLI,Imli,ok,
 INTER CROP COTTON AND CITRUS 80:20,Mixed / intercrop,mixed,
@@ -119,7 +119,7 @@ INTER CROP COTTON AND CITRUS 80:20,Mixed / intercrop,mixed,
 Jantar,Jantar,ok,
 JASMINE,Jasmine,ok,
 Jasmine,Jasmine,ok,
-Jinber Khashak,Jinber khashak,ok,meaning unclear; falls into other (under 300)
+Jinber Khashak,Jinber khashak,review,meaning or mixture unclear
 Jujube,Jujube,ok,
 Kidney bean,Kidney bean,ok,
 LACHI+BARREN+WATER,Mixed / intercrop,mixed,
@@ -142,7 +142,7 @@ LOQUAT & PEACH,Mixed / intercrop,mixed,
 LOQUAT AND MAIZE,Mixed / intercrop,mixed,
 LOQUAT AND PEACH,Mixed / intercrop,mixed,
 LOQUAT MAIZE,Mixed / intercrop,mixed,
-Lotus,Lotus,ok,orchard rows use Land as label; cropland rows follow the 300 rule
+Lotus,Lotus,review,"field crop, some rows filed under Orchard"
 Lotus root,Lotus root,ok,
 LYCHEE,Lychee,ok,
 Lychee,Lychee,ok,
@@ -183,7 +183,7 @@ MASH AND SORGUM,Mixed / intercrop,mixed,
 MASH SORGUM GRASS,Mixed / intercrop,mixed,
 MAZE & PEACH,Mixed / intercrop,mixed,
 MAZIE AND PLUM8,Mixed / intercrop,mixed,
-Melon,Melon,ok,orchard rows use Land as label; cropland rows follow the 300 rule
+Melon,Melon,review,"field crop, some rows filed under Orchard"
 Millet,Millet,ok,
 Mint,Mint,ok,
 Mix Alfalfa Dates,Mixed / intercrop,mixed,
@@ -334,8 +334,8 @@ PLUM AND SUGARCANE,Mixed / intercrop,mixed,
 Pomegranate,Pomegranate,ok,
 Potato,Potato,ok,
 POTATO AND APPLE,Mixed / intercrop,mixed,
-PUMPKIN,Pumpkin,ok,orchard rows use Land as label; cropland rows follow the 300 rule
-Pumpkin,Pumpkin,ok,orchard rows use Land as label; cropland rows follow the 300 rule
+PUMPKIN,Pumpkin,review,"field crop, some rows filed under Orchard"
+Pumpkin,Pumpkin,review,"field crop, some rows filed under Orchard"
 Raddish,Radish,ok,
 Rapeseed Mustard,Rapeseed mustard,ok,
 Rhode Grass,Rhodes grass,ok,
@@ -366,7 +366,7 @@ SORGUM AND SEASUM,Mixed / intercrop,mixed,
 SORGUM MUNG GRASS,Mixed / intercrop,mixed,
 Spinach,Spinach,ok,
 Spongegourd,Sponge gourd,ok,
-Strawberry,Strawberry,ok,orchard rows use Land as label; cropland rows follow the 300 rule
+Strawberry,Strawberry,review,"field crop, some rows filed under Orchard"
 Sugarbeet,Sugarbeet,ok,
 Sugarcane,Sugarcane,ok,
 SUGARCANE & MAZE,Mixed / intercrop,mixed,
@@ -385,7 +385,7 @@ VEGETABLE,Vegetable,ok,
 Vegetable,Vegetable,ok,
 Water,Water,ok,
 WATER POND,Water pond,ok,
-Watermelon,Watermelon,ok,orchard rows use Land as label; cropland rows follow the 300 rule
+Watermelon,Watermelon,review,"field crop, some rows filed under Orchard"
 Weeds,Weeds,ok,
 Wheat,Wheat,ok,
 wheat,Wheat,ok,

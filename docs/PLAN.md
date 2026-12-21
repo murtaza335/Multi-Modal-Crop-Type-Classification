@@ -54,6 +54,8 @@ Goal: `data/interim/labels.parquet`, one clean row per usable point. See `docs/D
 - [ ] Stretch: leave-one-province-out; stacking ensemble
 
 ## Phase 5 — Explainability + outputs (owner: ?)
+- [x] [Oversampling and gradient boosting experiment report](crop_experiment_results.pdf) covering both seasons, district folds and per-class results
+- [x] [Before and after gradient boosting](before_after_boosting.pdf) comparing all three boosters with the original weighted Random Forest
 - [ ] SHAP per class for each season's best model (focus: maize vs sugarcane, rice vs others in Kharif)
 - [ ] Results tables + figures in `results/`
 - [ ] Stretch: demonstration crop map for one well-sampled district (labelled as a demonstration)
