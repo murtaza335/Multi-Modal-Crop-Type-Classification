@@ -1,0 +1,36 @@
+id,rq,model,sensors,temporal,scheme,tuned,note
+R1,1,lightgbm,s2,series,district,0,
+R2,1,lightgbm,s1,series,district,0,
+R3,1,lightgbm,fused,series,district,0,reference model; should reproduce 0.570 / 0.567
+R1rf,1,rf,s2,series,district,0,robustness
+R2rf,1,rf,s1,series,district,0,robustness
+R3rf,1,rf,fused,series,district,0,robustness and RQ3/RQ4 baseline
+R7,2,lightgbm,s2,month,district,0,survey-month composite
+R8,2,lightgbm,fused,month,district,0,survey-month composite
+R8s1,2,lightgbm,s1,month,district,0,survey-month composite
+R9,2,lightgbm,s2,single,district,0,needs single-date extraction
+R10,2,lightgbm,fused,single,district,0,needs single-date extraction (also H1c)
+R11,2,lightgbm,s1,single,district,0,needs single-date extraction
+R12,2,rf,s2,single,district,0,robustness
+R13,2,rf,fused,single,district,0,robustness
+R14,2,rf,fused,month,district,0,robustness
+R15-1,2,lightgbm,s2,first1,district,0,season-progress curve
+R15-2,2,lightgbm,s2,first2,district,0,season-progress curve
+R15-3,2,lightgbm,s2,first3,district,0,season-progress curve
+R15-4,2,lightgbm,s2,first4,district,0,season-progress curve
+R15-5,2,lightgbm,s2,first5,district,0,season-progress curve (month 6 = R1)
+R16-1,2,lightgbm,fused,first1,district,0,season-progress curve
+R16-2,2,lightgbm,fused,first2,district,0,season-progress curve
+R16-3,2,lightgbm,fused,first3,district,0,season-progress curve
+R16-4,2,lightgbm,fused,first4,district,0,season-progress curve
+R16-5,2,lightgbm,fused,first5,district,0,season-progress curve (month 6 = R3)
+R17,3,lightgbm,fused,series,random,0,
+R18,3,rf,fused,series,random,0,
+R20,3,lightgbm,s2,series,random,0,
+R21,3,lightgbm,fused,series,province,0,stretch: leave one province out
+R4x,4,xgboost,fused,series,district,0,untuned booster (before tuning)
+R4c,4,catboost,fused,series,district,0,untuned booster (before tuning)
+R23,4,rf,fused,series,district,1,nested tuning
+R24,4,lightgbm,fused,series,district,1,nested tuning
+R25,4,xgboost,fused,series,district,1,nested tuning
+R26,4,catboost,fused,series,district,1,nested tuning

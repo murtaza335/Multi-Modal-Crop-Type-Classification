@@ -22,3 +22,8 @@ credentials*.json
 # spreadsheet-app lock files
 .xdp-*
 **/.xdp-*
+
+# per-point predictions of research-question runs (regenerable, a few MB each)
+results/rq/**/predictions.parquet
+results/rq/dev/
+results/rq/failures.log

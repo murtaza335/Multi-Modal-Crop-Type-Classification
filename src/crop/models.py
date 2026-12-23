@@ -72,3 +72,11 @@ def catboost() -> BaseEstimator:
 
 BOOSTERS = {"xgboost": xgboost, "lightgbm": lightgbm, "catboost": catboost}
 MODELS = {"baseline": baseline, "rf": random_forest, **BOOSTERS}
+
+
+def build(name: str, params: dict | None = None) -> BaseEstimator:
+    """A fresh model with the project defaults, overridden by `params` (e.g. tuned settings)."""
+    model = MODELS[name]()
+    if params:
+        model.set_params(**params)
+    return model
