@@ -1,0 +1,79 @@
+{
+  "run_id": "Kharif_rf_s2_single_district",
+  "device_used": "cpu",
+  "machine": "fedora",
+  "cpu_count": 12,
+  "season": "Kharif",
+  "model": "rf",
+  "sensors": "s2",
+  "temporal": "single",
+  "scheme": "district",
+  "tuned": false,
+  "weighting": "balanced",
+  "n_configs": 12,
+  "tune_fraction": 1.0,
+  "device": "cpu",
+  "dev": false,
+  "n_points": 92930,
+  "n_districts": 75,
+  "n_folds": 5,
+  "n_features": 13,
+  "features": [
+    "s2_b02_sd",
+    "s2_b03_sd",
+    "s2_b04_sd",
+    "s2_b05_sd",
+    "s2_b06_sd",
+    "s2_b07_sd",
+    "s2_b08_sd",
+    "s2_b8a_sd",
+    "s2_b11_sd",
+    "s2_b12_sd",
+    "s2_ndvi_sd",
+    "s2_evi_sd",
+    "s2_ndwi_sd"
+  ],
+  "seed": 42,
+  "min_class_points": 300,
+  "fold_params": {
+    "0": {
+      "weighting": "balanced"
+    },
+    "1": {
+      "weighting": "balanced"
+    },
+    "2": {
+      "weighting": "balanced"
+    },
+    "3": {
+      "weighting": "balanced"
+    },
+    "4": {
+      "weighting": "balanced"
+    }
+  },
+  "default_params": {
+    "bootstrap": true,
+    "ccp_alpha": 0.0,
+    "class_weight": "balanced_subsample",
+    "criterion": "gini",
+    "max_features": "sqrt",
+    "min_impurity_decrease": 0.0,
+    "min_samples_leaf": 1,
+    "min_samples_split": 2,
+    "min_weight_fraction_leaf": 0.0,
+    "n_estimators": 300,
+    "n_jobs": -1,
+    "oob_score": false,
+    "random_state": 42,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "macro_f1_mean": 0.28351771036820106,
+  "macro_f1_std": 0.022052680461137418,
+  "kappa_mean": 0.5098207590532622,
+  "label_map": "44e646a6c8d9",
+  "git": "3d333f6",
+  "seconds": 63.3,
+  "run_at": "2026-12-23T17:59:23"
+}

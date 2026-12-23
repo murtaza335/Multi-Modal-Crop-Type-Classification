@@ -1,0 +1,102 @@
+{
+  "run_id": "Rabi_rf_s1_series_district",
+  "device_used": "cpu",
+  "machine": "fedora",
+  "cpu_count": 12,
+  "season": "Rabi",
+  "model": "rf",
+  "sensors": "s1",
+  "temporal": "series",
+  "scheme": "district",
+  "tuned": false,
+  "weighting": "balanced",
+  "n_configs": 12,
+  "tune_fraction": 1.0,
+  "device": "cpu",
+  "dev": false,
+  "n_points": 43834,
+  "n_districts": 64,
+  "n_folds": 5,
+  "n_features": 36,
+  "features": [
+    "s1_vv_m11",
+    "s1_vv_m12",
+    "s1_vv_m01",
+    "s1_vv_m02",
+    "s1_vv_m03",
+    "s1_vv_m04",
+    "s1_vh_m11",
+    "s1_vh_m12",
+    "s1_vh_m01",
+    "s1_vh_m02",
+    "s1_vh_m03",
+    "s1_vh_m04",
+    "s1_vh_vv_m11",
+    "s1_vh_vv_m12",
+    "s1_vh_vv_m01",
+    "s1_vh_vv_m02",
+    "s1_vh_vv_m03",
+    "s1_vh_vv_m04",
+    "s1_vv_max",
+    "s1_vv_min",
+    "s1_vv_mean",
+    "s1_vv_std",
+    "s1_vv_amp",
+    "s1_vv_slope",
+    "s1_vh_max",
+    "s1_vh_min",
+    "s1_vh_mean",
+    "s1_vh_std",
+    "s1_vh_amp",
+    "s1_vh_slope",
+    "s1_vh_vv_max",
+    "s1_vh_vv_min",
+    "s1_vh_vv_mean",
+    "s1_vh_vv_std",
+    "s1_vh_vv_amp",
+    "s1_vh_vv_slope"
+  ],
+  "seed": 42,
+  "min_class_points": 300,
+  "fold_params": {
+    "0": {
+      "weighting": "balanced"
+    },
+    "1": {
+      "weighting": "balanced"
+    },
+    "2": {
+      "weighting": "balanced"
+    },
+    "3": {
+      "weighting": "balanced"
+    },
+    "4": {
+      "weighting": "balanced"
+    }
+  },
+  "default_params": {
+    "bootstrap": true,
+    "ccp_alpha": 0.0,
+    "class_weight": "balanced_subsample",
+    "criterion": "gini",
+    "max_features": "sqrt",
+    "min_impurity_decrease": 0.0,
+    "min_samples_leaf": 1,
+    "min_samples_split": 2,
+    "min_weight_fraction_leaf": 0.0,
+    "n_estimators": 300,
+    "n_jobs": -1,
+    "oob_score": false,
+    "random_state": 42,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "macro_f1_mean": 0.3386738307967482,
+  "macro_f1_std": 0.03010184874823333,
+  "kappa_mean": 0.4602439459825137,
+  "label_map": "44e646a6c8d9",
+  "git": "3d333f6",
+  "seconds": 59.7,
+  "run_at": "2026-12-23T17:29:43"
+}
