@@ -28,3 +28,4 @@ results/rq/**/predictions.parquet
 results/rq/dev/
 results/rq/failures.log
 results/rq/shap/*.parquet
+results/rq/*.log
