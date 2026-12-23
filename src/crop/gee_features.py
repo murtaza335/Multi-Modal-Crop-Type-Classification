@@ -223,3 +223,130 @@ def extract_district(ee, points: pd.DataFrame, season: str, chunk_size: int) -> 
     table = pd.concat(parts, ignore_index=True)
     table.insert(1, "s1_orbit", orbit)
     return table
+
+
+# ---------------------------------------------------------------- single-date features (RQ2)
+#
+# For each point, the value of the clear Sentinel-2 observation nearest to its survey date (chosen per pixel
+# with qualityMosaic on closeness in days), and the nearest Sentinel-1 image in the district orbit direction.
+# `*_sd_days` (days between image and survey) and `s2_nclear_*` (clear S2 observations per month) are
+# metadata: they describe data availability and are never model inputs.
+
+SD_SUFFIX = "sd"
+
+
+def single_date_feature_names() -> list[str]:
+    """Model-input columns from the single-date extraction."""
+    return [f"s2_{band}_{SD_SUFFIX}" for band in S2_NAMES + S2_INDICES] + [
+        f"s1_{band}_{SD_SUFFIX}" for band in S1_NAMES
+    ]
+
+
+def single_date_metadata_names(season: str) -> list[str]:
+    tags = [tag for tag, _, _ in month_windows(season)]
+    return ["s2_sd_days", "s1_sd_days", *[f"s2_nclear_{tag}" for tag in tags]]
+
+
+def single_date_settings() -> dict:
+    from crop.config import SD_S1_WINDOW_DAYS, SD_S2_WINDOW_DAYS
+
+    return {
+        **extraction_settings(),
+        "single_date": "nearest clear S2 pixel (qualityMosaic, -days) and nearest S1 image to survey date",
+        "s2_window_days": SD_S2_WINDOW_DAYS,
+        "s1_window_days": SD_S1_WINDOW_DAYS,
+        "s1_orbit": "same orbit direction as the monthly features of the district and season",
+    }
+
+
+def _nearest(ee, collection, bands: list[str], names: list[str], survey_ms, days_name: str):
+    """Per pixel, the unmasked observation closest in time to survey_ms; masked image if none."""
+
+    def closeness(image):
+        days = ee.Number(image.get("system:time_start")).subtract(survey_ms).abs().divide(86_400_000)
+        mask = image.select(bands[0]).mask()
+        day_band = ee.Image.constant(days).toFloat().rename(days_name).updateMask(mask)
+        return image.select(bands).addBands([day_band, day_band.multiply(-1).rename("closeness")])
+
+    empty = (
+        ee.Image.constant([0] * (len(bands) + 1))
+        .toFloat()
+        .rename([*names, days_name])
+        .updateMask(ee.Image.constant(0))
+    )
+    mosaic = (
+        collection.map(closeness).qualityMosaic("closeness").select([*bands, days_name], [*names, days_name])
+    )
+    return ee.Image(ee.Algorithms.If(collection.size().gt(0), mosaic, empty))
+
+
+def _single_date_stack(ee, region, season: str, orbit: str, survey_date: str):
+    from crop.config import SD_S1_WINDOW_DAYS, SD_S2_WINDOW_DAYS
+
+    day = pd.Timestamp(survey_date)
+    survey_ms = ee.Number(int(day.tz_localize("UTC").timestamp() * 1000))
+
+    def window(days: int) -> tuple[str, str]:
+        return (
+            (day - pd.Timedelta(days=days)).strftime("%Y-%m-%d"),
+            (day + pd.Timedelta(days=days + 1)).strftime("%Y-%m-%d"),
+        )
+
+    s2_bands = S2_NAMES + S2_INDICES
+    s2 = _s2_collection(ee, region, *window(SD_S2_WINDOW_DAYS))
+    s1 = _s1_collection(ee, region, *window(SD_S1_WINDOW_DAYS), orbit)
+    s2_near = _nearest(ee, s2, s2_bands, [f"s2_{b}_{SD_SUFFIX}" for b in s2_bands], survey_ms, "s2_sd_days")
+    s1_near = _nearest(ee, s1, S1_NAMES, [f"s1_{b}_{SD_SUFFIX}" for b in S1_NAMES], survey_ms, "s1_sd_days")
+
+    window_start, window_end = SEASON_WINDOWS[season]
+    window_end = (pd.Timestamp(window_end) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+    season_s2 = _s2_collection(ee, region, window_start, window_end).select("ndvi")
+    counts = [
+        season_s2.filterDate(start, end).count().unmask(0).rename(f"s2_nclear_{tag}")
+        for tag, start, end in month_windows(season)
+    ]
+    return ee.Image.cat([s2_near, s1_near, *counts])
+
+
+def extract_single_date_chunk(ee, points: pd.DataFrame, season: str, orbit: str, survey_date) -> pd.DataFrame:
+    """Single-date rows for points that share one survey date (point_id, features, metadata)."""
+    circles = ee.FeatureCollection(
+        [
+            ee.Feature(ee.Geometry.Point([float(lon), float(lat)]).buffer(BUFFER_M), {"point_id": pid})
+            for pid, lat, lon in zip(points.point_id, points.lat, points.lon, strict=True)
+        ]
+    )
+    stack = _single_date_stack(ee, circles.geometry().bounds(), season, orbit, str(survey_date))
+    result = _fetch(
+        ee,
+        stack.reduceRegions(
+            collection=circles, reducer=ee.Reducer.median(), scale=PIXEL_SCALE_M, tileScale=4
+        ),
+    )
+    table = pd.DataFrame([f["properties"] for f in result["features"]])
+    columns = ["point_id", *single_date_feature_names(), *single_date_metadata_names(season)]
+    return table.reindex(columns=columns)
+
+
+def extract_single_date_district(
+    ee, points: pd.DataFrame, season: str, chunk_size: int, orbit: str | None = None
+) -> pd.DataFrame:
+    """Single-date features for one district and season, grouped by survey date."""
+    if orbit is None:
+        box = ee.Geometry.Rectangle(
+            [
+                points.lon.min() - 0.01,
+                points.lat.min() - 0.01,
+                points.lon.max() + 0.01,
+                points.lat.max() + 0.01,
+            ]
+        )
+        orbit = choose_orbit(ee, box, season)
+    parts = [
+        extract_single_date_chunk(ee, chunk, season, orbit, survey_date)
+        for survey_date, group in points.groupby("survey_date")
+        for chunk in chunks(group, chunk_size)
+    ]
+    table = pd.concat(parts, ignore_index=True)
+    table.insert(1, "s1_orbit", orbit)
+    return table

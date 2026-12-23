@@ -1,5 +1,7 @@
 """Monthly S1/S2 features per point -> data/features/{dev|full}/{season}/{district}.csv
 
+With --single-date: features from the image nearest each survey date -> data/features/{dev|full}_sd/ (RQ2).
+
 Needs the EE_PROJECT environment variable and `earthengine authenticate`.
 Examples:
   uv run python scripts/03_extract_features.py --max-districts 1          # quick test on the dev sample
@@ -19,7 +21,14 @@ from tempfile import TemporaryDirectory
 import pandas as pd
 
 from crop.config import DEV_SAMPLE, EE_CHUNK_POINTS, FEATURES, LABELS
-from crop.gee_features import extract_district, extraction_settings, init_ee, output_path
+from crop.gee_features import (
+    extract_district,
+    extract_single_date_district,
+    extraction_settings,
+    init_ee,
+    output_path,
+    single_date_settings,
+)
 
 
 def write_csv(table: pd.DataFrame, path: Path) -> None:
@@ -30,10 +39,10 @@ def write_csv(table: pd.DataFrame, path: Path) -> None:
         temp_path.replace(path)
 
 
-def check_settings(folder: Path, force: bool) -> None:
+def check_settings(folder: Path, force: bool, settings: dict) -> None:
     """Refuse to mix files made with different settings."""
     settings_file = folder / "extraction_settings.json"
-    current = json.loads(json.dumps(extraction_settings()))
+    current = json.loads(json.dumps(settings))
     if settings_file.exists() and json.loads(settings_file.read_text()) != current and not force:
         raise SystemExit(
             f"{settings_file} differs from the current settings. Re-run with --force to redo all."
@@ -41,6 +50,15 @@ def check_settings(folder: Path, force: bool) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     if not settings_file.exists():
         settings_file.write_text(json.dumps(current, indent=2))
+
+
+def monthly_orbit(input_name: str, season: str, district: str) -> str | None:
+    """Orbit direction used for the monthly features, so single-date radar matches it."""
+    path = output_path(input_name, season, district)
+    if not path.exists():
+        return None
+    orbits = pd.read_csv(path, usecols=["s1_orbit"]).s1_orbit.dropna().unique()
+    return str(orbits[0]) if len(orbits) else None
 
 
 def main() -> None:
@@ -56,6 +74,7 @@ def main() -> None:
     parser.add_argument(
         "--shard", default="0/1", help="K/N: this worker takes every N-th district file (K from 0)"
     )
+    parser.add_argument("--single-date", action="store_true", help="nearest-to-survey-date features (RQ2)")
     args = parser.parse_args()
     shard, shards = (int(part) for part in args.shard.split("/"))
 
@@ -64,22 +83,28 @@ def main() -> None:
         points = points[points.season == args.season]
     if args.district:
         points = points[points.district.isin(args.district)]
-    folder = FEATURES / args.input
-    check_settings(folder, args.force)
+    name = f"{args.input}_sd" if args.single_date else args.input
+    folder = FEATURES / name
+    check_settings(folder, args.force, single_date_settings() if args.single_date else extraction_settings())
     ee = init_ee()
 
     done = failed = skipped = 0
     # Largest districts first, dealt out round-robin so every worker gets a similar load.
     groups = sorted(points.groupby(["season", "district"]), key=lambda item: (-len(item[1]), item[0]))
     for (season, district), group in groups[shard::shards]:
-        path = output_path(args.input, season, district)
+        path = output_path(name, season, district)
         if path.exists() and not args.force:
             skipped += 1
             continue
         if args.max_districts and done >= args.max_districts:
             break
         try:
-            table = extract_district(ee, group, season, args.chunk_size)
+            if args.single_date:
+                table = extract_single_date_district(
+                    ee, group, season, args.chunk_size, monthly_orbit(args.input, season, district)
+                )
+            else:
+                table = extract_district(ee, group, season, args.chunk_size)
             write_csv(table, path)
             done += 1
             print(f"{season:7} {district:25} {len(table):6,} points -> {path.relative_to(FEATURES)}")

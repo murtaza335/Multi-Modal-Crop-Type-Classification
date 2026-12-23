@@ -35,3 +35,7 @@ SEASON_WINDOWS = {
 BUFFER_M = 20  # radius of the circle around each point; its median is the feature value
 CLOUD_SCORE_MIN = 0.6  # keep Sentinel-2 pixels with Cloud Score+ cs_cdf at or above this
 EE_CHUNK_POINTS = 300  # points sent to Earth Engine per request
+
+# Single-date features (RQ2): nearest observation to each point's survey date, inside these windows.
+SD_S2_WINDOW_DAYS = 15  # nearest clear Sentinel-2 pixel within +-15 days
+SD_S1_WINDOW_DAYS = 6  # nearest Sentinel-1 image within +-6 days (12-day revisit)
