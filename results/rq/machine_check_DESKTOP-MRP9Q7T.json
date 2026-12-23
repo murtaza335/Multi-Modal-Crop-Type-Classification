@@ -1,0 +1,62 @@
+{
+  "machine": "DESKTOP-MRP9Q7T",
+  "cpu_count": 12,
+  "device": "cuda",
+  "reproduction": {
+    "season": "Kharif",
+    "expected_macro_f1": [
+      0.565078,
+      0.572961,
+      0.549574,
+      0.526084,
+      0.62043
+    ],
+    "got_macro_f1": [
+      0.565078,
+      0.572961,
+      0.549574,
+      0.526084,
+      0.62043
+    ],
+    "max_abs_difference": 0.0,
+    "status": "PASS"
+  },
+  "speed": [
+    {
+      "model": "lightgbm",
+      "device": "cpu",
+      "rows": 74385,
+      "seconds": 29.2
+    },
+    {
+      "model": "xgboost",
+      "device": "cpu",
+      "rows": 74385,
+      "seconds": 114.4
+    },
+    {
+      "model": "xgboost",
+      "device": "cuda",
+      "rows": 74385,
+      "seconds": 41.5
+    },
+    {
+      "model": "catboost",
+      "device": "cpu",
+      "rows": 74385,
+      "seconds": 296.0
+    },
+    {
+      "model": "catboost",
+      "device": "cuda",
+      "rows": 74385,
+      "seconds": 13.6
+    },
+    {
+      "model": "rf",
+      "device": "cpu",
+      "rows": 74385,
+      "seconds": 108.7
+    }
+  ]
+}
