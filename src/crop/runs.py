@@ -9,8 +9,11 @@ import hashlib
 import json
 import os
 import platform
+import shutil
 import subprocess
+import tempfile
 import time
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
@@ -233,6 +236,58 @@ def district_subsample(districts: pd.Series, fraction: float, seed: int = SEED) 
     return np.sort(np.concatenate(picks))
 
 
+@contextmanager
+def _atomic(path: Path):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        temp = Path(stream.name)
+        try:
+            yield stream
+            stream.flush()
+            os.fsync(stream.fileno())
+        except BaseException:
+            stream.close()
+            temp.unlink(missing_ok=True)
+            raise
+    try:
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def _write_json(path: Path, data: dict) -> None:
+    with _atomic(path) as stream:
+        stream.write(json.dumps(data, indent=2, default=_json_default).encode())
+
+
+def _read_json(path: Path) -> dict | None:
+    try:
+        return json.loads(path.read_bytes())
+    except FileNotFoundError:
+        return None
+    except (ValueError, OSError):
+        path.unlink(missing_ok=True)
+        return None
+
+
+def _save_piece(path: Path, data: dict) -> None:
+    payload = json.dumps(data, default=_json_default)
+    _write_json(path, {"payload": payload, "sha256": hashlib.sha256(payload.encode()).hexdigest()})
+
+
+def _load_piece(path: Path) -> dict | None:
+    piece = _read_json(path)
+    if piece is None:
+        return None
+    try:
+        payload = piece["payload"]
+        if hashlib.sha256(payload.encode()).hexdigest() == piece["sha256"]:
+            return json.loads(payload)
+    except (KeyError, TypeError, AttributeError, ValueError):
+        pass
+    path.unlink(missing_ok=True)
+    return None
+
+
 def tune(
     name: str,
     x: pd.DataFrame,
@@ -243,6 +298,7 @@ def tune(
     fraction: float = 1.0,
     inner_folds: int = 3,
     device: str = "cpu",
+    checkpoint: Path | None = None,
 ) -> tuple[dict, str, list[dict]]:
     """Random search on inner district folds of one outer training set. Returns (params, weighting, log)."""
     rows = district_subsample(districts, fraction)
@@ -252,6 +308,13 @@ def tune(
     splits = list(splitter.split(x, y_raw, groups=districts))
     log = []
     for number, config in enumerate(sample_configs(name, n_configs, device=device)):
+        if checkpoint is not None:
+            path = checkpoint.with_name(f"{checkpoint.stem}_tune{number:02d}.json")
+            saved = _load_piece(path)
+            if saved is not None:
+                print(f"  {path.stem} resumed from checkpoint", flush=True)
+                log.append(saved)
+                continue
         weighting = config["weighting"]
         params = {k: v for k, v in config.items() if k != "weighting"}
         if name in ROUNDS_PARAM:
@@ -277,6 +340,8 @@ def tune(
         entry = {"config": number, **config, "inner_macro_f1": float(np.mean(scores))}
         if name in ROUNDS_PARAM:
             entry["best_rounds"] = int(np.median(rounds))
+        if checkpoint is not None:
+            _save_piece(path, entry)
         log.append(entry)
     best = max(log, key=lambda e: e["inner_macro_f1"])
     params = {k: best[k] for k in search_space(name, device) if k != "weighting"}
@@ -316,14 +381,36 @@ def _json_default(value):
 def execute(spec: RunSpec, dev: bool = False, table_and_folds=None, out: Path | None = None) -> Path:
     """Run one spec through its folds and write its result folder. Returns the folder."""
     started = time.time()
+    out = out or run_dir(spec, dev)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "config.json").unlink(missing_ok=True)
     table, folds = table_and_folds or load_table(spec.season, dev, spec.temporal)
     columns = feature_sets.columns(spec.season, spec.sensors, spec.temporal)
     features = table[columns]
     numbers = fold_numbers(table, folds, spec.scheme)
     n_full = int(pd.read_parquet(LABELS, columns=["season"]).season.value_counts()[spec.season])
 
+    partial = out / ".partial"
+    signature = {**asdict(spec), "dev": dev, "label_map": label_map_hash(), "features": columns}
+    if partial.exists() and _read_json(partial / "signature.json") != signature:
+        shutil.rmtree(partial)
+    partial.mkdir(exist_ok=True)
+    _write_json(partial / "signature.json", signature)
+    resumed_folds = []
     fold_rows, class_rows, predictions, tuning_rows, fold_params = [], [], [], [], {}
     for number in sorted(set(numbers)):
+        checkpoint = partial / f"fold{number}.json"
+        saved = _load_piece(checkpoint)
+        if saved is not None:
+            fold_rows.append(saved["row"])
+            class_rows.append(pd.DataFrame(saved["classes"]))
+            predictions.append(pd.DataFrame(saved["predictions"]))
+            tuning_rows.extend(saved["tuning"])
+            fold_params[int(number)] = saved["params"]
+            resumed_folds.append(int(number))
+            print(f"  {spec.run_id} fold {number} resumed from checkpoint", flush=True)
+            continue
+        tuning_start = len(tuning_rows)
         train, test = np.flatnonzero(numbers != number), np.flatnonzero(numbers == number)
         y_train_raw, y_test_raw = table.label.iloc[train], table.label.iloc[test]
         kept = kept_classes(y_train_raw, fold_min_points(MIN_CLASS_POINTS, len(train), n_full))
@@ -340,6 +427,7 @@ def execute(spec: RunSpec, dev: bool = False, table_and_folds=None, out: Path | 
                 spec.n_configs,
                 spec.tune_fraction,
                 device=spec.device,
+                checkpoint=checkpoint,
             )
             tuning_rows += [{"fold": int(number), **entry} for entry in log]
         fold_params[int(number)] = {"weighting": weighting, **params}
@@ -379,19 +467,32 @@ def execute(spec: RunSpec, dev: bool = False, table_and_folds=None, out: Path | 
                 }
             )
         )
+        _save_piece(
+            checkpoint,
+            {
+                "row": fold_rows[-1],
+                "classes": class_rows[-1].to_dict("list"),
+                "predictions": predictions[-1].to_dict("list"),
+                "tuning": tuning_rows[tuning_start:],
+                "params": fold_params[int(number)],
+            },
+        )
         print(f"  {spec.run_id} fold {number}: macro-F1 {fold_rows[-1]['macro_f1']:.3f}", flush=True)
 
-    out = out or run_dir(spec, dev)
-    out.mkdir(parents=True, exist_ok=True)
     preds = pd.concat(predictions, ignore_index=True)
     names = sorted(set(preds.y_true) | set(preds.y_pred))
     matrix = confusion_matrix(preds.y_true, preds.y_pred, labels=names)
-    pd.DataFrame(matrix, index=names, columns=names).to_csv(out / "confusion.csv")
-    pd.DataFrame(fold_rows).to_csv(out / "folds.csv", index=False)
-    pd.concat(class_rows, ignore_index=True).to_csv(out / "per_class.csv", index=False)
+    with _atomic(out / "confusion.csv") as stream:
+        pd.DataFrame(matrix, index=names, columns=names).to_csv(stream)
+    with _atomic(out / "folds.csv") as stream:
+        pd.DataFrame(fold_rows).to_csv(stream, index=False)
+    with _atomic(out / "per_class.csv") as stream:
+        pd.concat(class_rows, ignore_index=True).to_csv(stream, index=False)
     if tuning_rows:
-        pd.DataFrame(tuning_rows).to_csv(out / "tuning.csv", index=False)
-    preds.to_parquet(out / "predictions.parquet", index=False)
+        with _atomic(out / "tuning.csv") as stream:
+            pd.DataFrame(tuning_rows).to_csv(stream, index=False)
+    with _atomic(out / "predictions.parquet") as stream:
+        preds.to_parquet(stream, index=False)
     folds_table = pd.DataFrame(fold_rows)
     config = {
         "run_id": spec.run_id,
@@ -408,6 +509,7 @@ def execute(spec: RunSpec, dev: bool = False, table_and_folds=None, out: Path | 
         "seed": SEED,
         "min_class_points": MIN_CLASS_POINTS,
         "fold_params": fold_params,
+        "resumed_folds": resumed_folds,
         "default_params": {
             k: v
             for k, v in build(spec.model, {}, spec.device).get_params().items()
@@ -421,7 +523,8 @@ def execute(spec: RunSpec, dev: bool = False, table_and_folds=None, out: Path | 
         "seconds": round(time.time() - started, 1),
         "run_at": datetime.now().isoformat(timespec="seconds"),
     }
-    (out / "config.json").write_text(json.dumps(config, indent=2, default=_json_default))
+    _write_json(out / "config.json", config)
+    shutil.rmtree(partial)
     return out
 
 
