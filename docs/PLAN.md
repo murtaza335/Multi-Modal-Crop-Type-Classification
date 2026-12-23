@@ -3,6 +3,8 @@
 Status legend: `[ ]` todo · `[~]` in progress · `[x]` done. Owners are placeholders — fill in at the first team meeting.
 Deadline / submission date: **TBD** (add here once known, then back-plan the phases).
 
+The remaining work to answer RQ1–RQ4 and build the final report is planned in [RESEARCH_PLAN.md](RESEARCH_PLAN.md).
+
 ## Phase 0 — Setup
 - [x] Context files (AGENTS.md, docs/), repo skeleton, `pyproject.toml`
 - [x] Local Git repo and shared GitHub remote verified

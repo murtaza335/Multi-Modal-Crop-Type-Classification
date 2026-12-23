@@ -73,3 +73,55 @@ Changing an earlier decision = a new entry that references the old one.
 - **Variants.** Sample weights `sqrt` (square root of inverse frequency) and `none`, compared with the earlier `balanced` weights without SMOTE. Same district folds, same 193 features, same booster settings. Output: `results/cv/district_lightgbm_xgboost_catboost_smote1500_{sqrt,none}/`.
 - **Result (district folds, macro-F1, LightGBM).** Rabi 0.570 -> 0.585 (sqrt) / 0.583 (none); Kharif 0.567 -> 0.575 (sqrt) / 0.565 (none). Kappa and accuracy rise more (precision recovers, recall drops slightly). Fold-to-fold std is about 0.03, so the macro-F1 gain is within noise. CatBoost is worse than the other two with SMOTE.
 - **Conclusion.** SMOTE with softer weights trades a little rare-class recall for precision, which addresses the over-calling, but does not clearly lift macro-F1. Not adopted as default; decide after threshold tuning and feature work.
+
+## 2026-12-19 · Rare-crop oversampling experiment (branch `experiment/rare-crop-oversampling`, results only)
+
+Brought over on 2026-12-23 without merging the branch (it would delete the boosting results and overwrite the
+2026-12-19 boosting entry above).
+
+- Compare the class-weighted Random Forest with the same forest trained on randomly duplicated onion rows
+  (Rabi) and millet rows (Kharif): the target count is doubled by sampling with replacement inside each
+  training fold, after the rare-class merge. Same five district folds; held-out rows untouched.
+- Full data: pooled millet F1 0.076 -> 0.115 (recall 4.7% -> 7.9%); onion F1 0.297 -> 0.301 (recall
+  18.2% -> 19.1%, precision 81.1% -> 71.1%). Mean macro-F1 0.5495 -> 0.5553 (Rabi), 0.5301 -> 0.5320
+  (Kharif). Within fold noise; not adopted. Results in `results/cv/oversampling/`.
+
+## 2026-12-23 · Research-question protocol (see `docs/RESEARCH_PLAN.md`)
+
+Fixed before any of the research-question runs.
+
+- **Hypotheses.**
+  - H1a: fused S1+S2 beats S2 alone.
+  - H1b: the fusion gain is larger in Kharif than in Rabi.
+  - H1c: the fusion gain is larger with single-date images than with monthly composites.
+  - H2: the season series beats a single image near the survey date.
+  - H3: district-grouped CV scores lower than random CV.
+  - H4a: LightGBM beats Random Forest, both tuned inside the folds.
+  - H4b (descriptive): maize and sugarcane are separated mainly by the timing of growth.
+  - Primary family, Holm-corrected together: H1a×2 seasons, H1b, H2 (fused)×2, H3×2, H4a×2.
+- **Reference model for RQ1–RQ3:** LightGBM with the fixed settings in `crop.models.lightgbm`,
+  `balanced` sample weights, **no SMOTE**. The SMOTE gain (2026-12-21) is within fold noise and would
+  interact with the feature set. Random Forest repeats the main comparisons as a robustness check.
+- **Comparison statistics.**
+  - Out-of-fold predictions are saved per run.
+  - Primary: a district cluster bootstrap (2,000 replicates, seed 42) of the difference in macro-F1 and
+    kappa between two runs on the same points, with a two-sided bootstrap p and Holm correction across
+    the primary family.
+  - A difference is called *supported* only if the adjusted p < 0.05 **and** |Δ macro-F1| ≥ 0.01.
+  - Per-fold differences and McNemar are reported as secondary information.
+  - Macro-F1 inside comparisons is taken over the classes present in the truth, so both runs are scored
+    on the same class set.
+- **Single date:** for each point, the nearest clear S2 observation within ±15 days of its survey date
+  (per pixel, Earth Engine `qualityMosaic` on closeness), and the nearest S1 observation within ±6 days in
+  the district's orbit direction. The same 20 m circle median. Days from the survey date are metadata,
+  never a feature.
+- **Survey-month composite** (`*_svm`): the monthly composite of the point's survey month. This is a
+  single-month stand-in for a single image that needs no new extraction.
+- **Tuning (RQ4):** nested. The outer loop is the saved district folds. The inner loop is a 3-fold
+  `StratifiedGroupKFold` by district on the outer training rows only, with the rare merge and weights
+  redone inside each inner fold. Each model gets the same random-search budget, selected on inner
+  macro-F1. Never tune on the development sample and score on the full data (dev points sit in the full
+  test folds).
+- **Label map frozen** at the version on `master`, the one every saved result was produced with. The 13
+  changed rows on `experiment/gradient-boosting` are not applied; adopting them needs a team review and
+  a rerun of every run.
