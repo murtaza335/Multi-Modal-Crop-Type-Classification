@@ -110,6 +110,16 @@ def test_bootstrap_is_deterministic_and_draws_whole_districts():
     assert (first.sum(axis=1) == 10).all()
 
 
+def test_classes_merged_in_only_one_run_become_other_in_both():
+    a = predictions(0, 0.8)
+    b = a.copy()
+    rare = a.y_true == "c"
+    b.loc[rare.to_numpy() & (np.arange(len(a)) % 2 == 0), "y_true"] = "other"
+    result = paired(a, b, n_boot=50)
+    assert result["merged_for_comparison"] == "c"
+    assert result["macro_f1_delta"] == 0
+
+
 def test_paired_refuses_runs_with_different_truth():
     a = predictions(0, 0.7)
     b = a.assign(y_true=np.roll(a.y_true.to_numpy(), 1))

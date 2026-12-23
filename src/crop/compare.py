@@ -14,6 +14,7 @@ import pandas as pd
 from scipy import stats
 
 from crop.config import SEED
+from crop.evaluation import OTHER
 
 N_BOOT = 2000
 MIN_EFFECT = 0.01  # |delta macro-F1| needed (besides p < 0.05 after Holm) to call a difference supported
@@ -70,8 +71,17 @@ def align(a: pd.DataFrame, b: pd.DataFrame) -> pd.DataFrame:
     )
     if len(merged) != len(a) or len(merged) != len(b):
         raise ValueError("the two runs did not score the same points")
-    if not (merged.y_true_a == merged.y_true_b).all():
-        raise ValueError("the two runs disagree on the truth labels (different folds or label merge)")
+    differ = merged.y_true_a != merged.y_true_b
+    if differ.any():
+        # Different fold schemes merge different rare classes into `other`. Classes merged in either run are
+        # treated as `other` in both runs (truth and predictions), so both are scored on the same classes.
+        sides = merged.loc[differ, ["y_true_a", "y_true_b"]].to_numpy()
+        if not ((sides == OTHER).sum(axis=1) == 1).all():
+            raise ValueError("the two runs disagree on truth labels beyond the rare-class merge")
+        unstable = set(sides[sides != OTHER])
+        for column in ("y_true_a", "y_true_b", "y_pred_a", "y_pred_b"):
+            merged[column] = merged[column].where(~merged[column].isin(unstable), OTHER)
+        merged.attrs["merged_for_comparison"] = sorted(unstable)
     return merged
 
 
@@ -126,7 +136,11 @@ def paired(a: pd.DataFrame, b: pd.DataFrame, n_boot: int = N_BOOT, seed: int = S
     macro-F1 deltas (if both tables carry `fold`) and the McNemar p.
     """
     merged = align(a, b)
-    result = {"n_points": len(merged), "n_districts": merged.district.nunique()}
+    result = {
+        "n_points": len(merged),
+        "n_districts": merged.district.nunique(),
+        "merged_for_comparison": ";".join(merged.attrs.get("merged_for_comparison", [])),
+    }
     boot = bootstrap_metric_deltas(merged, n_boot, seed)
     for name, values in boot.items():
         low, high = np.percentile(values["boot_delta"], [2.5, 97.5])
@@ -148,9 +162,7 @@ def paired(a: pd.DataFrame, b: pd.DataFrame, n_boot: int = N_BOOT, seed: int = S
 
 def per_fold_deltas(a: pd.DataFrame, b: pd.DataFrame) -> list[float]:
     """Macro-F1 of A minus B within each of A's folds (descriptive; 5 values)."""
-    merged = a[["point_id", "fold", "y_true", "y_pred"]].merge(
-        b[["point_id", "y_pred"]], on="point_id", suffixes=("_a", "_b")
-    )
+    merged = align(a, b).merge(a[["point_id", "fold"]], on="point_id").rename(columns={"y_true_a": "y_true"})
     deltas = []
     for _, rows in merged.groupby("fold"):
         classes = sorted(set(rows.y_true) | set(rows.y_pred_a) | set(rows.y_pred_b))

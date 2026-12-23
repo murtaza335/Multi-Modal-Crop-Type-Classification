@@ -125,3 +125,17 @@ Fixed before any of the research-question runs.
 - **Label map frozen** at the version on `master`, the one every saved result was produced with. The 13
   changed rows on `experiment/gradient-boosting` are not applied; adopting them needs a team review and
   a rerun of every run.
+
+## 2026-12-23 · Tuning budget (RQ4)
+
+- The nested search (12 random configurations x 3 inner district folds per outer fold) runs on a **25% sample of
+  each outer training set, drawn within every district** (`--tune-fraction 0.25`). Full-size inner searches were
+  timed at about 30-40 h on the project laptop; 25% is about 10-12 h. The chosen configuration is refitted on
+  100% of the outer training rows and tested once on the held-out districts, so tuning never sees test data.
+  Boosters stop early on the inner validation fold (up to 800 rounds, patience 30); the refit uses the median
+  best round count. Decided by the project owner, 2026-12-23.
+- **Comparisons across fold schemes (H3, added 2026-12-23).** Random, district and province folds merge different
+  rare classes into `other`, so one point can be `Onion` in one run and `other` in the other. For such a
+  comparison, every class merged in either run is treated as `other` in both runs (truth and predictions); the
+  merged classes are listed in `hypotheses.csv` (`merged_for_comparison`). Comparisons on the same folds are
+  unaffected.
