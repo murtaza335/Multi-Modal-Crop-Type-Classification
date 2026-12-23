@@ -5,9 +5,20 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 from sklearn.metrics import confusion_matrix
+from sklearn.preprocessing import LabelEncoder
+from sklearn.utils.class_weight import compute_sample_weight
 
 from crop.cv import split_rows
 from crop.evaluation import fold_min_points, kept_classes, merge_rare, per_class_f1, score
+from crop.oversampling import smote_rows
+
+
+def class_weights(encoded: np.ndarray, weighting: str) -> np.ndarray | None:
+    """'balanced' = inverse frequency, 'sqrt' = its square root (softer), 'none' = equal weights."""
+    if weighting == "none":
+        return None
+    weights = compute_sample_weight("balanced", encoded)
+    return np.sqrt(weights) if weighting == "sqrt" else weights
 
 
 def run_scheme(
@@ -17,6 +28,10 @@ def run_scheme(
     make_model: Callable,
     min_points: int,
     n_full: int,
+    *,
+    balanced_boosting: bool = False,
+    smote_target: int | None = None,
+    weighting: str = "balanced",
 ) -> dict:
     """Train a fresh model per fold on its training rows, score on the held-out rows.
 
@@ -31,8 +46,20 @@ def run_scheme(
         y_train, y_test = merge_rare(y_train_raw, kept), merge_rare(y_test_raw, kept)
 
         model = make_model()
-        model.fit(features.iloc[train], y_train)
-        predicted = model.predict(features.iloc[test])
+        if balanced_boosting:
+            # XGBoost requires contiguous integer classes. CatBoost returns a column vector.
+            x_fit, y_fit = features.iloc[train], y_train
+            if smote_target:  # synthetic rows come from this fold's training rows only
+                x_fit, y_fit = smote_rows(x_fit, y_fit, smote_target)
+            encoder = LabelEncoder()
+            encoded = encoder.fit_transform(y_fit)
+            weights = class_weights(encoded, weighting)
+            model.fit(x_fit, encoded, sample_weight=weights)
+            codes = np.asarray(model.predict(features.iloc[test])).reshape(-1)
+            predicted = encoder.inverse_transform(codes.astype(int))
+        else:
+            model.fit(features.iloc[train], y_train)
+            predicted = model.predict(features.iloc[test])
 
         classes = sorted(set(y_test) | set(predicted))
         fold_scores.append(
