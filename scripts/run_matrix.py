@@ -4,7 +4,7 @@ Examples:
   uv run python scripts/run_matrix.py --dev                     # whole matrix on the 20k sample (smoke test)
   uv run python scripts/run_matrix.py --only R1,R2,R3           # chosen rows, full data
   uv run python scripts/run_matrix.py --rq 1 --season Kharif    # one research question, one season
-  uv run python scripts/run_matrix.py --tuned --tune-fraction 0.3 --n-configs 12
+  uv run python scripts/run_matrix.py --tuned --only R25,R26 --tune-fraction 0.25 --device cuda  # GPU
 Tuned rows run only with --tuned. A run is skipped when its predictions exist and were made with the
 current label map; failures are logged to results/rq/failures.log and the next run starts.
 """
@@ -34,6 +34,7 @@ def specs_for(row, season: str, args) -> RunSpec:
         tuned=bool(row.tuned),
         n_configs=args.n_configs,
         tune_fraction=args.tune_fraction,
+        device=args.device,
     )
 
 
@@ -49,6 +50,9 @@ def main() -> None:
     parser.add_argument("--n-configs", type=int, default=12, help="random-search budget per outer fold")
     parser.add_argument(
         "--tune-fraction", type=float, default=1.0, help="share of outer training rows to tune on"
+    )
+    parser.add_argument(
+        "--device", choices=["cpu", "cuda"], default="cpu", help="cuda: XGBoost and CatBoost on the GPU"
     )
     parser.add_argument("--force", action="store_true", help="redo finished runs")
     parser.add_argument("--dry-run", action="store_true")

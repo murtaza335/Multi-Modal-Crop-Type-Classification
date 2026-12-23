@@ -139,3 +139,20 @@ Fixed before any of the research-question runs.
   comparison, every class merged in either run is treated as `other` in both runs (truth and predictions); the
   merged classes are listed in `hypotheses.csv` (`merged_for_comparison`). Comparisons on the same folds are
   unaffected.
+
+## 2026-12-23 · Two machines and GPU for XGBoost / CatBoost (RQ4)
+
+- **Split of the full runs.**
+  - The laptop (12 CPU cores) runs every untuned row of `results/rq/matrix.csv` plus tuned Random Forest
+    (R23) and tuned LightGBM (R24).
+  - A second machine with a CUDA GPU runs tuned XGBoost (R25) and tuned CatBoost (R26) with `--device cuda`.
+  - Every primary comparison (RQ1-RQ3, H4a = LightGBM vs RF) stays within the laptop; the GPU runs enter only
+    secondary comparisons (H4-xgb, H4-cat). Each run's `config.json` records `device_used` and `machine`.
+- **Same environment check.** Before running, the second machine runs `scripts/check_machine.py`, which refits the
+  reference LightGBM on CPU and must reproduce the committed fold scores exactly (tolerance 1e-6). The laptop
+  passed with difference 0.
+- **CatBoost on GPU has no `rsm`** (column sampling is unsupported on GPU for multiclass). It is dropped from
+  CatBoost's search space and settings on GPU; the report states this. Random Forest and LightGBM always run on
+  CPU (scikit-learn has no GPU forest, cuML's forest cannot take missing values, and LightGBM's GPU mode is
+  rarely faster at this table size).
+- If the second machine fails the check, or has no usable GPU, the laptop runs R25 and R26 on CPU afterwards.

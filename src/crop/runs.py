@@ -7,6 +7,8 @@ runs, tuning.csv. Comparisons and the report are computed from these files only.
 
 import hashlib
 import json
+import os
+import platform
 import subprocess
 import time
 from dataclasses import asdict, dataclass
@@ -24,7 +26,7 @@ from crop.config import FEATURES, LABEL_MAP, LABELS, MIN_CLASS_POINTS, PROCESSED
 from crop.evaluation import fold_min_points, kept_classes, merge_rare, per_class_scores, score
 from crop.experiment import class_weights
 from crop.gee_features import single_date_feature_names, single_date_metadata_names
-from crop.models import BOOSTERS, build
+from crop.models import BOOSTERS, build, effective_device
 
 RQ_RESULTS = RESULTS / "rq"
 SCHEMES = ("district", "random", "province")
@@ -41,6 +43,7 @@ class RunSpec:
     weighting: str = "balanced"  # used when not tuned
     n_configs: int = 12  # random-search budget per outer fold when tuned
     tune_fraction: float = 1.0  # share of outer training rows used for the inner search (per district)
+    device: str = "cpu"  # cpu | cuda (cuda affects XGBoost and CatBoost only; not part of the run id)
 
     @property
     def run_id(self) -> str:
@@ -108,6 +111,7 @@ def fit_predict(
     x_valid: pd.DataFrame | None = None,
     y_valid: pd.Series | None = None,
     patience: int = 30,
+    device: str = "cpu",
 ) -> tuple[np.ndarray, int | None]:
     """Fit one model on the fold's training rows and predict labels for x_test.
 
@@ -115,7 +119,7 @@ def fit_predict(
     frequency, sqrt, none); Random Forest with `balanced` keeps its balanced_subsample class weights. With a
     validation set, boosters stop early; the best number of rounds is returned (None otherwise).
     """
-    model = build(name, params)
+    model = build(name, params, device)
     if name == "baseline":
         model.fit(x_fit, y_fit)
         return np.asarray(model.predict(x_test)), None
@@ -192,9 +196,17 @@ SEARCH_SPACE = {
 }
 
 
-def sample_configs(name: str, n: int, seed: int = SEED) -> list[dict]:
+def search_space(name: str, device: str = "cpu") -> dict:
+    """The model's search space; CatBoost on GPU drops `rsm`, which it does not support there."""
+    space = dict(SEARCH_SPACE[name])
+    if name == "catboost" and effective_device(name, device) == "cuda":
+        space.pop("rsm")
+    return space
+
+
+def sample_configs(name: str, n: int, seed: int = SEED, device: str = "cpu") -> list[dict]:
     """n distinct random configurations from the model's search space (same seed -> same list)."""
-    space = SEARCH_SPACE[name]
+    space = search_space(name, device)
     rng = np.random.default_rng(seed)
     configs: list[dict] = []
     seen = set()
@@ -230,6 +242,7 @@ def tune(
     n_configs: int,
     fraction: float = 1.0,
     inner_folds: int = 3,
+    device: str = "cpu",
 ) -> tuple[dict, str, list[dict]]:
     """Random search on inner district folds of one outer training set. Returns (params, weighting, log)."""
     rows = district_subsample(districts, fraction)
@@ -238,7 +251,7 @@ def tune(
     splitter = StratifiedGroupKFold(n_splits=inner_folds, shuffle=True, random_state=SEED)
     splits = list(splitter.split(x, y_raw, groups=districts))
     log = []
-    for number, config in enumerate(sample_configs(name, n_configs)):
+    for number, config in enumerate(sample_configs(name, n_configs, device=device)):
         weighting = config["weighting"]
         params = {k: v for k, v in config.items() if k != "weighting"}
         if name in ROUNDS_PARAM:
@@ -256,6 +269,7 @@ def tune(
                 x.iloc[valid],
                 x_valid=x.iloc[valid] if name in ROUNDS_PARAM else None,
                 y_valid=y_valid if name in ROUNDS_PARAM else None,
+                device=device,
             )
             classes = sorted(set(y_valid))  # truth classes only, as in the comparisons
             scores.append(score(y_valid, predicted, classes)["macro_f1"])
@@ -265,7 +279,7 @@ def tune(
             entry["best_rounds"] = int(np.median(rounds))
         log.append(entry)
     best = max(log, key=lambda e: e["inner_macro_f1"])
-    params = {k: best[k] for k in SEARCH_SPACE[name] if k != "weighting"}
+    params = {k: best[k] for k in search_space(name, device) if k != "weighting"}
     if name in ROUNDS_PARAM:
         params[ROUNDS_PARAM[name]] = best["best_rounds"]
     return params, best["weighting"], log
@@ -299,7 +313,7 @@ def _json_default(value):
     return str(value)
 
 
-def execute(spec: RunSpec, dev: bool = False, table_and_folds=None) -> Path:
+def execute(spec: RunSpec, dev: bool = False, table_and_folds=None, out: Path | None = None) -> Path:
     """Run one spec through its folds and write its result folder. Returns the folder."""
     started = time.time()
     table, folds = table_and_folds or load_table(spec.season, dev, spec.temporal)
@@ -325,12 +339,19 @@ def execute(spec: RunSpec, dev: bool = False, table_and_folds=None) -> Path:
                 n_full,
                 spec.n_configs,
                 spec.tune_fraction,
+                device=spec.device,
             )
             tuning_rows += [{"fold": int(number), **entry} for entry in log]
         fold_params[int(number)] = {"weighting": weighting, **params}
         fold_start = time.time()
         predicted, _ = fit_predict(
-            spec.model, params, weighting, features.iloc[train], y_train, features.iloc[test]
+            spec.model,
+            params,
+            weighting,
+            features.iloc[train],
+            y_train,
+            features.iloc[test],
+            device=spec.device,
         )
         fit_seconds = time.time() - fold_start
 
@@ -360,7 +381,7 @@ def execute(spec: RunSpec, dev: bool = False, table_and_folds=None) -> Path:
         )
         print(f"  {spec.run_id} fold {number}: macro-F1 {fold_rows[-1]['macro_f1']:.3f}", flush=True)
 
-    out = run_dir(spec, dev)
+    out = out or run_dir(spec, dev)
     out.mkdir(parents=True, exist_ok=True)
     preds = pd.concat(predictions, ignore_index=True)
     names = sorted(set(preds.y_true) | set(preds.y_pred))
@@ -374,6 +395,9 @@ def execute(spec: RunSpec, dev: bool = False, table_and_folds=None) -> Path:
     folds_table = pd.DataFrame(fold_rows)
     config = {
         "run_id": spec.run_id,
+        "device_used": effective_device(spec.model, spec.device),
+        "machine": platform.node(),
+        "cpu_count": os.cpu_count(),
         **asdict(spec),
         "dev": dev,
         "n_points": len(table),
@@ -385,7 +409,9 @@ def execute(spec: RunSpec, dev: bool = False, table_and_folds=None) -> Path:
         "min_class_points": MIN_CLASS_POINTS,
         "fold_params": fold_params,
         "default_params": {
-            k: v for k, v in build(spec.model, {}).get_params().items() if v is not None and not callable(v)
+            k: v
+            for k, v in build(spec.model, {}, spec.device).get_params().items()
+            if v is not None and not callable(v)
         },
         "macro_f1_mean": float(folds_table.macro_f1.mean()),
         "macro_f1_std": float(folds_table.macro_f1.std()),

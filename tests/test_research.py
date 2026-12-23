@@ -148,3 +148,21 @@ def test_tuning_helpers_are_reproducible_and_keep_every_district():
     districts = pd.Series(np.repeat(["a", "b", "c"], [100, 10, 1]))
     rows = district_subsample(districts, 0.3)
     assert set(districts.iloc[rows]) == {"a", "b", "c"} and len(rows) == 30 + 3 + 1
+
+
+def test_gpu_device_only_changes_xgboost_and_catboost():
+    from crop.models import build, effective_device
+
+    assert build("xgboost", {}, "cuda").get_params()["device"] == "cuda"
+    cat = build("catboost", {"rsm": 0.5}, "cuda").get_params()
+    assert cat["task_type"] == "GPU" and cat.get("rsm") is None
+    assert effective_device("rf", "cuda") == "cpu" and effective_device("lightgbm", "cuda") == "cpu"
+    assert build("xgboost", {}, "cpu").get_params().get("device") in (None, "cpu")
+
+
+def test_catboost_gpu_search_space_has_no_column_sampling():
+    from crop.runs import search_space
+
+    assert "rsm" in search_space("catboost", "cpu")
+    assert "rsm" not in search_space("catboost", "cuda")
+    assert all("rsm" not in config for config in sample_configs("catboost", 6, device="cuda"))

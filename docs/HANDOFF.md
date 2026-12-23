@@ -1,163 +1,131 @@
-# Handoff: finish the research-question runs and the final report
+# Handoff: GPU machine runs tuned XGBoost and CatBoost (RQ4)
 
-For an agent (or person) continuing on a different machine. Written 2026-12-23. Read `AGENTS.md` first (its rules
-are binding), then `docs/RESEARCH_PLAN.md` (the why) and the 2026-12-23 entries in `docs/DECISIONS.md` (the fixed
-protocol). This file is the **how and what's left**.
+For the agent on the second machine (the one with a CUDA GPU). Written 2026-12-23. Read `AGENTS.md` first; its
+rules are binding. Background: `docs/RESEARCH_PLAN.md` (why), and the 2026-12-23 entries in `docs/DECISIONS.md`
+(the fixed protocol, the 25% tuning budget, the two-machine split). This file says **exactly what your machine
+does**. The laptop does everything else.
 
-## 1. State at handoff
+## 1. The split (decided; do not change)
 
-**Done and tested** (branch `research/main`):
-- Labels, monthly S1/S2 features and **single-date features for all 136,764 points**: 139 district files, 0
-  failures. No more Earth Engine work is needed.
-- Experiment code:
-  - `src/crop/feature_sets.py`: feature sets;
-  - `src/crop/runs.py`: one run loop, with optional nested tuning;
-  - `src/crop/compare.py`: district bootstrap, Holm, McNemar;
-  - `src/crop/hypotheses.py`: the fixed comparisons;
-  - `scripts/run_matrix.py`, `06_compare.py`, `07_shap.py`, `08_build_report.py`.
-- `tests/`: 60 tests pass. The whole matrix ran on the 20k dev sample (60 runs, 0 unexpected failures), and a dev
-  test PDF was built.
-- **Reproduction check passed:** the new loop reproduces the earlier LightGBM result exactly (full Rabi macro-F1
-  0.570 ± 0.036, kappa 0.683; dev 0.532 ± 0.031).
+| Machine | Runs |
+|---|---|
+| **Laptop** (12 CPU cores), already running | every untuned row of `results/rq/matrix.csv` (RQ1–RQ3, fixed XGBoost/CatBoost), then tuned Random Forest (R23) and tuned LightGBM (R24). Afterwards: comparisons, SHAP, the report |
+| **You** (GPU machine) | the machine check, then **tuned XGBoost (R25) and tuned CatBoost (R26)**, both seasons, with `--device cuda` |
 
-**Not done** (your job):
-1. The full-data runs: every row of `results/rq/matrix.csv`, both seasons; the tuned rows at 25%.
-2. The comparisons, SHAP, and writing the answers into `docs/report_text.md`.
-3. Building `docs/final_report.pdf`.
+- The two machines run **at the same time**, independently. Nothing you do needs the laptop's results.
+- Your 4 run folders (2 models × 2 seasons) don't overlap with the laptop's, so the branches merge cleanly.
+- XGBoost and CatBoost train on the GPU. CatBoost on GPU has no `rsm` (column sampling): it is unsupported
+  there for multiclass and is dropped automatically (`crop.runs.search_space`). Everything else (folds, inner
+  district splits, 25% inner sample, 12 configurations, early stopping, rare-class merge) is identical to the
+  laptop's code.
 
-Four full Rabi runs were finished on the old laptop but are **deliberately not shipped**. Rerun everything on your
-machine, so that all reported numbers come from one machine and one environment.
-
-## 2. Set up the machine
+## 2. Setup
 
 ```bash
 git clone https://github.com/murtaza335/Multi-Modal-Crop-Type-Classification.git
 cd Multi-Modal-Crop-Type-Classification
 git switch research/main
-git switch -c rq/full-runs                      # work here; merge back into research/main at the end
-uv sync --locked                                # Python 3.12, pinned library versions
-tar -xzf /path/to/crop_handoff_data.tar.gz      # run from the repo root; fills data/ (see below)
-uv run pytest -q                                # expect 60 passed
+git switch -c rq/full-runs-gpu                   # your branch; never commit to research/main directly
+nvidia-smi                                       # must list a GPU
+uv sync --locked                                 # Python 3.12, pinned library versions (same as the laptop)
+uv run pytest -q                                 # expect 62 passed
 ```
 
-The data is git-ignored and travels separately as `crop_handoff_data.tar.gz` (181 MB, sha256 starts `fd6b8d46cfd93f19`). Its paths are relative to
-the repo root:
-
-| Path | Needed for |
-|---|---|
-| `data/processed/{Rabi,Kharif}.parquet` | every run (labels + 193 monthly/statistic features) |
-| `data/processed/folds_{Rabi,Kharif}.parquet` | every run: **the saved folds; never regenerate them** |
-| `data/interim/labels.parquet` | season sizes for the 300-point rule |
-| `data/features/full_sd/` | single-image runs (`temporal = single`) and the RQ2 coverage table |
-| `data/processed/dev_*`, `data/interim/dev_sample.parquet` | optional dev smoke test |
-
-Check after unpacking:
+**Data.** The data is git-ignored and arrives separately as `crop_handoff_data.tar.gz` (181 MB). The user tells
+you where it is. Put it in `data/`, then:
 
 ```bash
-uv run python -c "from crop.runs import load_table; t,f=load_table('Kharif',False,'single'); print(t.shape)"
-# expect (92930, 228) and no error
+sha256sum data/crop_handoff_data.tar.gz          # must start with fd6b8d46cfd93f19; otherwise re-download
+tar -xzf data/crop_handoff_data.tar.gz           # from the repo root; fills data/processed, data/interim, data/features/full_sd
+uv run python -c "from crop.runs import load_table; t,f=load_table('Kharif',False); print(t.shape)"   # (92930, 204)
 ```
 
-## 3. Run order (one job at a time unless the machine has lots of RAM)
+**Never** regenerate `data/processed/folds_*.parquet`, and never run `scripts/05_train_cv.py`: the saved folds
+are what make results comparable across machines.
 
-Random Forest on Kharif needs ~4.6 GB RAM per fit (`n_jobs=-1`). The boosters use 6 threads (`n_jobs=6` in
-`src/crop/models.py`). **Keep 6, even on a bigger machine**: the value is recorded in every run's config, and
-changing it mid-study can shift numbers slightly. Timings on the old laptop (one Kharif fold, 74k rows): fixed
-LightGBM 26 s, Random Forest 107 s.
+## 3. Step 1: machine check (~10–20 min). Do not skip it.
 
 ```bash
-# 0. optional smoke test, ~30 min
-uv run python scripts/run_matrix.py --dev --only R1,R3,R9 --season Rabi
-
-# 1. all untuned runs, both seasons (~3-4 h on the laptop)
-uv run python -u scripts/run_matrix.py 2>&1 | tee results/rq/full_untuned.log
-
-# 2. CHECK before going on: the reference run must reproduce the earlier numbers
-python3 -c "import json;[print(s, round(json.load(open(f'results/rq/runs/{s}_lightgbm_fused_series_district/config.json'))['macro_f1_mean'],3)) for s in ('Rabi','Kharif')]"
-#    expect Rabi 0.570, Kharif 0.567 (from results/cv/district_lightgbm_catboost_xgboost/). If not: stop and find out why.
-
-# 3. comparisons on what exists so far (fast)
-uv run python scripts/06_compare.py
-
-# 4. nested tuning, 25% inner sample, 12 configurations (~10-12 h on the laptop)
-uv run python -u scripts/run_matrix.py --tuned --rq 4 --tune-fraction 0.25 --n-configs 12 2>&1 | tee results/rq/full_tuned.log
-
-# 5. comparisons again (now with H4a), then SHAP on the tuned LightGBM
-uv run python scripts/06_compare.py
-uv run python scripts/07_shap.py
-
-# 6. report (after writing the answers, section 5)
-uv run python scripts/08_build_report.py
+uv run python scripts/check_machine.py --device cuda
 ```
 
-- **Resuming:** `run_matrix.py` skips runs whose `predictions.parquet` exists and was made with the current label
-  map, so you can stop and restart it at any time.
-- **Failures:** a failed run is logged to `results/rq/failures.log` and the next one starts. Rerun a single row with
-  `--only <id> --season <season> --force`.
-- **Tuning parameters are fixed by decision:** `--tune-fraction 0.25 --n-configs 12` (DECISIONS 2026-12-23,
-  "Tuning budget"). Don't change them without a new dated entry in `docs/DECISIONS.md`.
-- **GPU (optional):** the code has no `--device` switch yet. If you add one, run **all** of RQ4 (tuned and untuned
-  models) on the same device, record the device in `config.json`, and add a DECISIONS entry. RQ1–RQ3 stay on CPU.
-  Random Forest stays on CPU (cuML's forest cannot take the missing values).
+1. **Reproduction:** it refits the reference LightGBM on CPU over the 5 Kharif district folds, and must match the
+   committed scores exactly. Expected per-fold macro-F1: `[0.565078, 0.572961, 0.549574, 0.526084, 0.62043]`.
+   The laptop matched with difference 0.
+   - **PASS:** continue.
+   - **DIFFERENT:** stop. Do not run anything else. Report the expected and actual numbers and the output of
+     `uv pip list | grep -Ei "lightgbm|xgboost|catboost|scikit|numpy|pandas"`.
+2. **Speed:** it times one fit per model on CPU, and XGBoost/CatBoost on GPU. Report the table.
+   - If GPU is **not faster** than CPU for both XGBoost and CatBoost, stop and report. Running on GPU would then
+     only add a device difference for no gain, and the laptop will run R25/R26 on CPU instead.
 
-## 4. Sanity checks while it runs
+The check writes `results/rq/machine_check_<machine>.json`; commit it.
 
-- Every `results/rq/runs/<id>/config.json` has `"label_map": "<same hash>"` and the same `git` commit prefix.
-- Single-image runs have 16 (fused), 13 (s2) or 3 (s1) features. Series runs have 193 / 157 / 36.
-- **Too good means leakage.** If any district-fold macro-F1 is > 0.95, or a single-image run beats the season
-  series, stop. Check the run's `features` list in `config.json` for metadata names (lat, lon, district, days,
-  nclear) and check the fold file.
-- Dev-sample hints to expect roughly (not targets):
-  - fused − S2 ≈ +0.03;
-  - single image ≈ 0.28–0.32 vs season ≈ 0.51–0.53;
-  - random − district ≈ +0.07;
-  - province holdout ≈ 0.09 harder.
+## 4. Step 2: the tuned runs (~2–3 h expected on a GPU)
 
-## 5. Writing the answers (docs/report_text.md)
+Run in the background and keep a log; the session may outlive your attention:
 
-The report text already contains the methods and every number as a placeholder (e.g. `{{H1a.Kharif.delta}}`),
-filled by `08_build_report.py` from `results/rq/hypotheses.csv` and the run folders. Your part:
+```bash
+mkdir -p results/rq
+nohup uv run python -u scripts/run_matrix.py --tuned --only R25,R26 \
+      --tune-fraction 0.25 --n-configs 12 --device cuda > results/rq/gpu_tuned.log 2>&1 &
+tail -f results/rq/gpu_tuned.log                 # progress: one line per outer fold
+```
 
-1. Replace each `{{answer.*}}` (`summary`, `rq1`, `rq2`, `rq3`, `rq4`, `limitations`) with a short paragraph.
-   **Use placeholders for numbers, never typed values.** State the verdict exactly as the pre-registered rule gives
-   it: *supported* only if Holm p < 0.05 **and** |Δ| ≥ 0.01. Otherwise write "no clear difference", even if the
-   mean looks better.
-2. Points to cover:
-   - **RQ1:** fusion gain per season (H1a), whether it is larger in Kharif (H1b), and the single-image case (H1c).
-     Every point had a clear S2 pixel within ±15 days (median 1.3 days, `rq2_single_date_coverage`), so cloud gaps
-     were small. Say this when explaining a small Kharif effect.
-   - **RQ2:** series vs single image vs survey-month composite, and the season-progress curve (when the map becomes
-     usable). The single image is taken at *each point's* survey date, which is optimistic; say so.
-   - **RQ3:** the gap, the per-class gap (rare, few-district crops lose most) and the worst districts from the map.
-     Random CV is optimistic.
-   - **RQ4:** tuned LightGBM vs tuned RF (H4a) and the other boosters. Maize vs sugarcane: use the profile figure
-     (sugarcane stays green all season; maize has a short peak) and the SHAP contrast. SHAP explains the model, not
-     the crops.
-   - **Limitations:**
-     - one survey year;
-     - point-specific single dates;
-     - roadside clustered sampling;
-     - labels from surveyor text, with the label map still a draft (13 proposed changes on
-       `experiment/gradient-boosting` were not applied);
-     - the `other` class;
-     - tuning on a 25% inner sample.
-3. Build, then **open the PDF and look at every figure** for label collisions and empty panels. Any `[pending]` left
-   in the PDF means a run or comparison is missing.
+- **Order:** Rabi R25, Rabi R26, Kharif R25, Kharif R26. Each run = 5 outer folds × 12 configurations × 3 inner
+  fits + 5 refits.
+- **Resuming:** a finished run (its `predictions.parquet` exists) is skipped. If the process dies, restart the
+  same command. A failed run is logged in `results/rq/failures.log` and the next one starts; retry one with
+  `--only R26 --season Kharif --force`.
+- **The arguments are fixed by decision:** `--tune-fraction 0.25 --n-configs 12`. Don't change them, and don't add
+  other rows (R23/R24 and all untuned rows belong to the laptop).
+- **GPU memory errors (CatBoost, depth 8):** retry that run once. If it fails again, stop and report; don't change
+  settings yourself.
 
-## 6. Finish
+## 5. Step 3: check the results
 
-- Update the checkboxes in `docs/PLAN.md` (Phase 4–5).
-- Commit the small result files: `results/rq/runs/*/{config.json,folds.csv,per_class.csv,confusion.csv,tuning.csv}`,
-  `results/rq/hypotheses.csv`, `results/rq/shap/*.csv` / `*.json`, `results/report/`, `docs/final_report.pdf`,
-  `docs/report_text.md`.
-  - `predictions.parquet` and the SHAP `values.parquet` are git-ignored on purpose; keep them on disk, because the
-    comparisons and the report read them.
-- Merge `rq/full-runs` into `research/main`. Opening a PR to `master` is the team's call.
-- Report back: the four answers with their numbers, anything that looked suspicious, and any run that failed.
+For each of the 4 folders `results/rq/runs/{Rabi,Kharif}_{xgboost,catboost}-tuned_fused_series_district/`:
 
-## 7. Open team decisions (don't decide these yourself)
+- the folder has `config.json`, `folds.csv`, `per_class.csv`, `confusion.csv`, `tuning.csv`, `predictions.parquet`;
+- in `config.json`: `"device_used": "cuda"`, `"n_features": 193`, and `"label_map": "<hash>"` identical in all 4;
+- `tuning.csv` has 5 × 12 = 60 rows; CatBoost rows have no `rsm` column;
+- macro-F1 should be in the same range as the untuned boosters (Rabi ~0.50–0.60, Kharif ~0.48–0.60).
+  **Above 0.95 means suspected leakage:** stop and report.
 
-- The 13 label-map changes on `experiment/gradient-boosting`. Adopting them means rebuilding the labels and rerunning
-  everything.
-- The 200-record label spot-check (Phase 1). Its results belong in `docs/DATA.md`.
-- The submission deadline and WP owners in `docs/PLAN.md`.
+Quick summary:
+
+```bash
+python3 -c "
+import json,glob
+for f in sorted(glob.glob('results/rq/runs/*-tuned_*/config.json')):
+    c=json.load(open(f)); print(c['run_id'], round(c['macro_f1_mean'],3), '±', round(c['macro_f1_std'],3), c['device_used'], c['seconds'],'s')"
+```
+
+## 6. Step 4: commit, push, report
+
+`predictions.parquet` is normally git-ignored. **Force-add yours** (4 files, a few MB): the laptop needs them for
+the comparisons and the report.
+
+```bash
+git add results/rq/machine_check_*.json results/rq/runs/*-tuned_fused_series_district/
+git add -f results/rq/runs/*-tuned_fused_series_district/predictions.parquet
+git status --short                               # only your 4 run folders + the machine check
+git commit -m "Add GPU-tuned XGBoost and CatBoost runs (R25, R26), both seasons"
+git push -u origin rq/full-runs-gpu              # only with the user's OK
+```
+
+Don't merge into `research/main` and don't open a PR; the laptop merges your branch before the final comparisons.
+
+**Report to the user:**
+1. the machine check: PASS/DIFFERENT and the speed table;
+2. the 4 runs: macro-F1 mean ± sd, kappa, runtime, and the chosen settings per fold (`fold_params` in `config.json`);
+3. anything unusual: failures, retries, GPU memory errors, warnings that repeated;
+4. the pushed branch name and commit hash.
+
+## 7. Don't
+
+- don't touch label cleaning, features, folds or `docs/report_text.md`;
+- don't run comparisons (`06_compare.py`), SHAP or the report: the laptop does those after merging;
+- don't change the search space, the budget or the protocol; questions go to the user;
+- don't decide the open team questions (the 13 label-map changes on `experiment/gradient-boosting`, the label
+  spot-check, the deadline).

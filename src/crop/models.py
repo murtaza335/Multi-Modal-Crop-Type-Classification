@@ -74,9 +74,26 @@ BOOSTERS = {"xgboost": xgboost, "lightgbm": lightgbm, "catboost": catboost}
 MODELS = {"baseline": baseline, "rf": random_forest, **BOOSTERS}
 
 
-def build(name: str, params: dict | None = None) -> BaseEstimator:
-    """A fresh model with the project defaults, overridden by `params` (e.g. tuned settings)."""
+GPU_MODELS = {"xgboost", "catboost"}  # the only models that run on a GPU here (see DECISIONS 2026-12-23)
+
+
+def effective_device(name: str, device: str) -> str:
+    """'cuda' only for models with a GPU implementation; Random Forest and LightGBM always run on CPU."""
+    return "cuda" if device == "cuda" and name in GPU_MODELS else "cpu"
+
+
+def build(name: str, params: dict | None = None, device: str = "cpu") -> BaseEstimator:
+    """A fresh model with the project defaults, overridden by `params` (e.g. tuned settings).
+
+    With device='cuda', XGBoost trains on the GPU, and CatBoost too, without `rsm` (column sampling), which
+    CatBoost does not support on GPU for multiclass problems.
+    """
     model = MODELS[name]()
     if params:
         model.set_params(**params)
+    if effective_device(name, device) == "cuda":
+        if name == "xgboost":
+            model.set_params(device="cuda")
+        else:
+            model.set_params(task_type="GPU", rsm=None)
     return model
