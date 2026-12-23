@@ -136,7 +136,7 @@ SHAP values on held-out districts show that the model relies mostly on optical f
 
 - **One survey year (2022-23).** The models have never seen a different year's weather or cropping calendar; accuracy on another year is untested.
 - **Roadside, clustered sampling.** Points follow survey routes, so even district folds keep some spatial dependence within the training data, and fields far from roads are under-represented.
-- **Labels from surveyor text.** Crop names were cleaned with a spelling list that the team has not reviewed yet (13 proposed changes were not applied), and the 200-record spot-check of label quality is still open.
+- **Label quality is unverified.** Labels come from surveyors' free-text crop names, standardised with a lookup table we built. A random spot-check of label accuracy was planned but not completed, so the amount of label noise is unknown. Pending edits to the lookup table affect only 218 points (0.16%), all in rare classes, and were not applied.
 - **The `other` class** gathers rare crops and mixed cropland. Its F1 is low by construction, and it lowers macro-F1.
 - **Single date per point.** The single image is taken at each point's own survey date, which is optimistic compared with one date for a whole region.
 - **Tuning budget.** Settings were chosen on a 25% sample of each training fold (the final models use 100%). This may favour slightly smaller settings, especially fewer boosting rounds for LightGBM, so the tuned scores are, if anything, conservative.
