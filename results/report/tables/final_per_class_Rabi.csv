@@ -1,0 +1,19 @@
+Class,Points,F1 (pooled),Precision (fold mean),Recall (fold mean)
+Wheat,24882,0.93,0.96,0.91
+Rapeseed mustard,2787,0.76,0.73,0.79
+other,2346,0.41,0.42,0.42
+builtup,1979,0.83,0.81,0.84
+barren,1677,0.67,0.62,0.73
+Berseem,1598,0.76,0.71,0.82
+orchard,1522,0.65,0.62,0.71
+Maize,1198,0.90,0.87,0.88
+fallow,1147,0.44,0.42,0.47
+water,964,0.89,0.89,0.90
+Sugarcane,929,0.73,0.71,0.73
+Chickpea,720,0.69,0.69,0.65
+Onion,566,0.48,0.44,0.47
+shrub,550,0.27,0.26,0.30
+forest,548,0.43,0.41,0.43
+grassland,328,0.22,0.27,0.21
+Sunflower,76,0.38,0.35,0.50
+Coriander,17,0.00,0.00,0.00

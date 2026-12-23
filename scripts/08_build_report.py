@@ -148,7 +148,15 @@ def fmt_p(p: float) -> str:
 
 
 def fill(text: str, values: dict[str, str]) -> str:
-    return re.sub(r"\{\{\s*([^}]+?)\s*\}\}", lambda m: values.get(m.group(1), PENDING), text)
+    """Fill {{key}} placeholders; {{figure:x}} and {{table:x}} are left for markdown_to_html."""
+
+    def value(m: re.Match) -> str:
+        key = m.group(1)
+        if key.startswith(("figure:", "table:")):
+            return m.group(0)
+        return values.get(key, PENDING)
+
+    return re.sub(r"\{\{\s*([^}]+?)\s*\}\}", value, text)
 
 
 def markdown_to_html(text: str) -> str:
@@ -643,7 +651,9 @@ def fig_shap() -> None:
         # sensor share per class
         share = imp.groupby(["class", "sensor"]).value.sum().unstack(fill_value=0)
         share = share.div(share.sum(axis=1), axis=0).sort_values("s1")
-        share.to_csv(TAB / f"shap_sensor_share_{season}.csv")
+        share = share.rename(columns={"s1": "Sentinel-1 share", "s2": "Sentinel-2 share"})
+        share.index.name = f"Class ({season})"
+        share.round(2).to_csv(TAB / f"shap_sensor_share_{season}.csv")
 
         contrast_path = shap_dir / f"{season}_contrast.csv"
         if contrast_path.exists():

@@ -6,7 +6,7 @@ Final report · Muhammad Murtaza, Huzaifa Naeem, Ayan ur Rehman, Hammad Asim Kay
 
 ## Summary
 
-{{answer.summary}}
+We classified crops and land cover at 136,764 surveyed points in Pakistan from monthly Sentinel-1 and Sentinel-2 time series, with one model per season, and judged every model on districts it had never seen. The best model (tuned LightGBM on fused radar and optical series) reaches a macro-F1 of {{run.Rabi_lightgbm-tuned_fused_series_district.f1}} in Rabi and {{run.Kharif_lightgbm-tuned_fused_series_district.f1}} in Kharif. **(1)** Adding radar to optical data helps in both seasons ({{H1a.Rabi.delta}}, {{H1a.Kharif.delta}}), but not more in the monsoon season. **(2)** The season-long series is far better than a single image near the survey date ({{H2.Rabi.delta}}, {{H2.Kharif.delta}}). It is the most important design choice we tested. **(3)** Random cross-validation overstates macro-F1 by {{H3.Rabi.delta}} (Rabi) and {{H3.Kharif.delta}} (Kharif) compared with holding out whole districts, and crops grown in few districts are overstated most. **(4)** Gradient boosting beats Random Forest clearly in Kharif but not reliably in Rabi. Maize and sugarcane are separated mainly by how long they stay green over the season.
 
 {{table:hypotheses_primary}}
 
@@ -54,7 +54,7 @@ Missing months stay empty; the tree models handle missing values natively.
 
 {{figure:rq1_per_class}}
 
-{{answer.rq1}}
+**Answer.** Yes. Adding Sentinel-1 radar to Sentinel-2 improves macro-F1 in both seasons, by {{H1a.Rabi.delta}} in Rabi and {{H1a.Kharif.delta}} in Kharif. The gain is positive in every fold and holds for Random Forest as well. It is modest, though, and **not larger in Kharif**: the difference between the two gains is {{H1b.both.delta}} (CI {{H1b.both.ci}}), so the monsoon hypothesis (H1b) is not supported. One reason is visible in the data. Monthly cloud-free composites were almost complete even in the monsoon, and every point had a clear Sentinel-2 pixel within ±15 days of its survey date (Table above), so radar rarely had to replace missing optical data. Radar adds more when the optical information is thin. With a single image the gain grows to {{H1a-single.Rabi.delta}} (Rabi) and {{H1a-single.Kharif.delta}} (Kharif), and with the survey-month composite to {{H1a-month.Rabi.delta}} and {{H1a-month.Kharif.delta}}. Radar alone is far weaker than optical alone. Per class, the largest gains go to crops that are hard to recognise optically at this resolution, such as onion in Rabi and groundnut in Kharif. Rice and maize, which optical data already separates well, gain almost nothing.
 
 ## 5. RQ2 · Does a season-long series beat a single image near the survey date?
 
@@ -69,7 +69,7 @@ Missing months stay empty; the tree models handle missing values natively.
 
 {{figure:rq2_progress}}
 
-{{answer.rq2}}
+**Answer.** Yes, by a wide margin. The season series beats a single image near the survey date by {{H2.Rabi.delta}} macro-F1 in Rabi and {{H2.Kharif.delta}} in Kharif (both supported), and beats the composite of the survey month by {{H2-month.Rabi.delta}} and {{H2-month.Kharif.delta}}. A month of images is only slightly better than one image ({{H2-month-single.Rabi.delta}}, {{H2-month-single.Kharif.delta}}). What separates the classes is how they change over the season, not how they look on one date. The season-progress curve rises steadily with every added month and has not flattened by the end of the window. With S1 + S2, macro-F1 grows from {{run.Rabi_lightgbm_fused_first1_district.f1}} (first month only) to {{run.Rabi_lightgbm_fused_series_district.f1}} (full season) in Rabi, and from {{run.Kharif_lightgbm_fused_first1_district.f1}} to {{run.Kharif_lightgbm_fused_series_district.f1}} in Kharif. So reliable maps need the full season; an early-season map would be considerably weaker. This single-image setting is, if anything, optimistic: each point gets the image nearest *its own* survey date (median 1.3 days away), which a real single-date map of a whole region would not have.
 
 ## 6. RQ3 · How much does accuracy drop on unseen districts?
 
@@ -84,7 +84,7 @@ Missing months stay empty; the tree models handle missing values natively.
 
 {{figure:rq3_district_map}}
 
-{{answer.rq3}}
+**Answer.** Random cross-validation clearly overstates accuracy. For the same model and features, holding out whole districts lowers macro-F1 by {{H3.Rabi.delta}} in Rabi and {{H3.Kharif.delta}} in Kharif (pooled, both supported), and Random Forest loses even more ({{H3-rf.Rabi.delta}}, {{H3-rf.Kharif.delta}}). Under random folds, neighbouring points from the same district and route sit on both sides of the split, so the model is partly rewarded for recognising places rather than crops. Holding out a whole province costs another {{H3-province.Rabi.delta}} (Rabi) and {{H3-province.Kharif.delta}} (Kharif) beyond district folds, so transfer to an unseen region is harder still. The loss is concentrated: crops grown in few districts or in distinctive local systems (chickpea and onion in Rabi; groundnut, millet and sesame in Kharif) lose the most, while wheat, rice, sugarcane, water and built-up areas barely change. The district map shows the hardest held-out districts on the margins of the sampled area (for example Upper Dir, Thatta and Badin in Rabi; Jhal Magsi, Tharparkar and the northern hill districts in Kharif). Every headline number in this report therefore uses district folds.
 
 ## 7. RQ4 · Does gradient boosting beat Random Forest, and what separates maize from sugarcane?
 
@@ -112,7 +112,15 @@ SHAP values describe how the model uses each feature. They are computed with the
 
 {{figure:shap_heatmap_Kharif}}
 
-{{answer.rq4}}
+Share of each class's SHAP importance that comes from radar (Sentinel-1) and optical (Sentinel-2) features, sorted by radar share:
+
+{{table:shap_sensor_share_Rabi}}
+
+{{table:shap_sensor_share_Kharif}}
+
+**Answer.** Partly. Tuned LightGBM beats tuned Random Forest clearly in Kharif ({{H4a.Kharif.delta}}, CI {{H4a.Kharif.ci}}). In Rabi the gap is small and within noise ({{H4a.Rabi.delta}}, CI {{H4a.Rabi.ci}}), so H4a is supported only in Kharif. Tuning helps: the tuned LightGBM reaches {{run.Rabi_lightgbm-tuned_fused_series_district.f1}} (Rabi) and {{run.Kharif_lightgbm-tuned_fused_series_district.f1}} (Kharif), compared with {{run.Rabi_lightgbm_fused_series_district.f1}} and {{run.Kharif_lightgbm_fused_series_district.f1}} for the fixed reference settings ({{H4-tuning.Rabi.delta}} and {{H4-tuning.Kharif.delta}}). Tuned Random Forest also improves on its default ({{run.Rabi_rf-tuned_fused_series_district.f1}} and {{run.Kharif_rf-tuned_fused_series_district.f1}}). With default settings the picture is the same as after tuning: LightGBM leads Random Forest by {{H4-untuned.Rabi.delta}} in Rabi (not clear) and {{H4-untuned.Kharif.delta}} in Kharif, and default CatBoost is the weakest model. The other boosting libraries, tuned on a GPU, differ from tuned Random Forest by {{H4-xgb.Rabi.delta}} / {{H4-xgb.Kharif.delta}} (XGBoost, Rabi / Kharif) and {{H4-cat.Rabi.delta}} / {{H4-cat.Kharif.delta}} (CatBoost).
+
+SHAP values on held-out districts show that the model relies mostly on optical features, and radar supplies the rest (sensor-share tables above). In Rabi the most important features are the vegetation indices of February–April, when wheat and the other winter crops reach their peak. In Kharif they are August values and season variability (amplitude and standard deviation of EVI/NDVI), which capture the monsoon peak. **Maize vs sugarcane** is separated differently in the two seasons. In Kharif the strongest separators are season-mean greenness (EVI, NDVI) and shortwave-infrared means: sugarcane is a year-round crop that stays green the whole season, while maize rises and falls within it (profile figure). In Rabi, red-edge reflectance and greenness in April and the NDVI slope dominate, because spring maize greens up late in the season while ratoon sugarcane is already established. Radar features appear among these separators but rank below the optical ones. Even so, maize and sugarcane remain partly confused in both seasons (confusion matrices).
 
 ## 8. Per-class results of the final models
 
@@ -126,7 +134,14 @@ SHAP values describe how the model uses each feature. They are computed with the
 
 ## 9. Limitations
 
-{{answer.limitations}}
+- **One survey year (2022-23).** The models have never seen a different year's weather or cropping calendar; accuracy on another year is untested.
+- **Roadside, clustered sampling.** Points follow survey routes, so even district folds keep some spatial dependence within the training data, and fields far from roads are under-represented.
+- **Labels from surveyor text.** Crop names were cleaned with a spelling list that the team has not reviewed yet (13 proposed changes were not applied), and the 200-record spot-check of label quality is still open.
+- **The `other` class** gathers rare crops and mixed cropland. Its F1 is low by construction, and it lowers macro-F1.
+- **Single date per point.** The single image is taken at each point's own survey date, which is optimistic compared with one date for a whole region.
+- **Tuning budget.** Settings were chosen on a 25% sample of each training fold (the final models use 100%). This may favour slightly smaller settings, especially fewer boosting rounds for LightGBM, so the tuned scores are, if anything, conservative.
+- **Hardware.** Tuned XGBoost and CatBoost ran on a GPU on a second machine, the other models on CPU. That machine reproduced the reference results exactly before running.
+- **SHAP explains the model, not the crops.** It shows which features the model relies on, not why the crops differ.
 
 ## 10. Reproducibility
 

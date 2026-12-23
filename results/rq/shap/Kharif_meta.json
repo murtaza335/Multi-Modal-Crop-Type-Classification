@@ -1,0 +1,57 @@
+{
+  "season": "Kharif",
+  "run_id": "Kharif_lightgbm-tuned_fused_series_district",
+  "model": "lightgbm-tuned",
+  "fold_params": {
+    "0": {
+      "weighting": "balanced",
+      "num_leaves": 31,
+      "max_depth": -1,
+      "learning_rate": 0.05,
+      "min_child_samples": 10,
+      "colsample_bytree": 0.5,
+      "reg_lambda": 5.0,
+      "n_estimators": 153
+    },
+    "1": {
+      "weighting": "balanced",
+      "num_leaves": 31,
+      "max_depth": -1,
+      "learning_rate": 0.05,
+      "min_child_samples": 50,
+      "colsample_bytree": 0.5,
+      "reg_lambda": 0.0,
+      "n_estimators": 106
+    },
+    "2": {
+      "weighting": "balanced",
+      "num_leaves": 63,
+      "max_depth": -1,
+      "learning_rate": 0.1,
+      "min_child_samples": 100,
+      "colsample_bytree": 0.3,
+      "reg_lambda": 1.0,
+      "n_estimators": 57
+    },
+    "3": {
+      "weighting": "balanced",
+      "num_leaves": 31,
+      "max_depth": -1,
+      "learning_rate": 0.05,
+      "min_child_samples": 10,
+      "colsample_bytree": 0.5,
+      "reg_lambda": 5.0,
+      "n_estimators": 169
+    },
+    "4": {
+      "weighting": "sqrt",
+      "num_leaves": 31,
+      "max_depth": -1,
+      "learning_rate": 0.05,
+      "min_child_samples": 50,
+      "colsample_bytree": 0.3,
+      "reg_lambda": 5.0,
+      "n_estimators": 152
+    }
+  }
+}

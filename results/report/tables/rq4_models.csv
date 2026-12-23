@@ -1,0 +1,9 @@
+Setting,Rabi macro-F1,Rabi kappa,Kharif macro-F1,Kharif kappa
+"Random Forest, fixed settings",0.549 ± 0.041,0.677 ± 0.015,0.530 ± 0.036,0.771 ± 0.019
+"Random Forest, tuned in folds",0.585 ± 0.037,0.716 ± 0.009,0.560 ± 0.039,0.776 ± 0.018
+"LightGBM, fixed settings",0.570 ± 0.036,0.683 ± 0.014,0.567 ± 0.035,0.756 ± 0.017
+"LightGBM, tuned in folds",0.591 ± 0.027,0.717 ± 0.009,0.590 ± 0.033,0.780 ± 0.021
+"XGBoost, fixed settings",0.557 ± 0.032,0.668 ± 0.018,0.555 ± 0.034,0.743 ± 0.017
+"XGBoost, tuned in folds",[pending],[pending],[pending],[pending]
+"CatBoost, fixed settings",0.503 ± 0.035,0.590 ± 0.040,0.485 ± 0.035,0.670 ± 0.024
+"CatBoost, tuned in folds",[pending],[pending],[pending],[pending]

@@ -1,0 +1,10 @@
+Hypothesis,Season,Primary,Comparison,Δ macro-F1,95% CI (districts),p,p (Holm),Verdict
+H1a,Rabi,yes,"fused vs S2, season series",+0.032,"[+0.022, +0.041]",< 0.001,0.005,supported
+H2,Rabi,yes,"series vs single date, fused",+0.216,"[+0.195, +0.235]",< 0.001,0.005,supported
+H3,Rabi,yes,random vs district CV,+0.075,"[+0.057, +0.089]",< 0.001,0.005,supported
+H4a,Rabi,yes,tuned LightGBM vs RF,+0.004,"[-0.003, +0.011]",0.208,0.416,no clear difference
+H1a,Kharif,yes,"fused vs S2, season series",+0.034,"[+0.025, +0.042]",< 0.001,0.005,supported
+H2,Kharif,yes,"series vs single date, fused",+0.245,"[+0.222, +0.262]",< 0.001,0.005,supported
+H3,Kharif,yes,random vs district CV,+0.084,"[+0.058, +0.105]",< 0.001,0.005,supported
+H4a,Kharif,yes,tuned LightGBM vs RF,+0.032,"[+0.020, +0.044]",< 0.001,0.005,supported
+H1b,both,yes,fusion gain in Kharif minus fusion gain in Rabi,+0.002,"[-0.012, +0.015]",0.820,0.820,no clear difference

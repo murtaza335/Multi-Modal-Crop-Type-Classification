@@ -1,0 +1,42 @@
+Hypothesis,Season,Primary,Comparison,Δ macro-F1,95% CI (districts),p,p (Holm),Verdict
+H1a,Rabi,yes,"fused vs S2, season series",+0.032,"[+0.022, +0.041]",< 0.001,0.005,supported
+H2,Rabi,yes,"series vs single date, fused",+0.216,"[+0.195, +0.235]",< 0.001,0.005,supported
+H3,Rabi,yes,random vs district CV,+0.075,"[+0.057, +0.089]",< 0.001,0.005,supported
+H4a,Rabi,yes,tuned LightGBM vs RF,+0.004,"[-0.003, +0.011]",0.208,0.416,no clear difference
+H1a-rf,Rabi,,"fused vs S2, Random Forest",+0.028,"[+0.018, +0.038]",< 0.001,,supported
+H1a-s1,Rabi,,fused vs S1 alone,+0.213,"[+0.197, +0.228]",< 0.001,,supported
+H1a-single,Rabi,,"fused vs S2, single date",+0.040,"[+0.029, +0.049]",< 0.001,,supported
+H1a-month,Rabi,,"fused vs S2, survey-month composite",+0.058,"[+0.049, +0.066]",< 0.001,,supported
+H1c,Rabi,,fusion gain at single date minus fusion gain with series,+0.008,"[-0.007, +0.021]",0.284,,no clear difference
+H2-s2,Rabi,,"series vs single, S2",+0.224,"[+0.203, +0.243]",< 0.001,,supported
+H2-month,Rabi,,"series vs survey-month composite, fused",+0.171,"[+0.152, +0.189]",< 0.001,,supported
+H2-month-single,Rabi,,"survey-month composite vs single date, fused",+0.045,"[+0.028, +0.063]",< 0.001,,supported
+H2-rf,Rabi,,"series vs single, RF",+0.199,"[+0.176, +0.220]",< 0.001,,supported
+H3-rf,Rabi,,"random vs district, RF",+0.110,"[+0.089, +0.127]",< 0.001,,supported
+H3-s2,Rabi,,"random vs district, S2",+0.080,"[+0.061, +0.097]",< 0.001,,supported
+H3-province,Rabi,,district CV vs leave-one-province-out,+0.097,"[+0.077, +0.116]",< 0.001,,supported
+H4-untuned,Rabi,,untuned LightGBM vs RF,+0.016,"[-0.000, +0.032]",0.058,,no clear difference
+H4-tuning,Rabi,,tuned vs untuned LightGBM,+0.023,"[+0.016, +0.030]",< 0.001,,supported
+H1a,Kharif,yes,"fused vs S2, season series",+0.034,"[+0.025, +0.042]",< 0.001,0.005,supported
+H2,Kharif,yes,"series vs single date, fused",+0.245,"[+0.222, +0.262]",< 0.001,0.005,supported
+H3,Kharif,yes,random vs district CV,+0.084,"[+0.058, +0.105]",< 0.001,0.005,supported
+H4a,Kharif,yes,tuned LightGBM vs RF,+0.032,"[+0.020, +0.044]",< 0.001,0.005,supported
+H1a-rf,Kharif,,"fused vs S2, Random Forest",+0.024,"[+0.018, +0.031]",< 0.001,,supported
+H1a-s1,Kharif,,fused vs S1 alone,+0.221,"[+0.204, +0.237]",< 0.001,,supported
+H1a-single,Kharif,,"fused vs S2, single date",+0.047,"[+0.039, +0.054]",< 0.001,,supported
+H1a-month,Kharif,,"fused vs S2, survey-month composite",+0.057,"[+0.046, +0.066]",< 0.001,,supported
+H1c,Kharif,,fusion gain at single date minus fusion gain with series,+0.013,"[+0.002, +0.024]",0.026,,supported
+H2-s2,Kharif,,"series vs single, S2",+0.258,"[+0.235, +0.276]",< 0.001,,supported
+H2-month,Kharif,,"series vs survey-month composite, fused",+0.202,"[+0.184, +0.218]",< 0.001,,supported
+H2-month-single,Kharif,,"survey-month composite vs single date, fused",+0.043,"[+0.030, +0.055]",< 0.001,,supported
+H2-rf,Kharif,,"series vs single, RF",+0.203,"[+0.186, +0.219]",< 0.001,,supported
+H3-rf,Kharif,,"random vs district, RF",+0.123,"[+0.092, +0.147]",< 0.001,,supported
+H3-s2,Kharif,,"random vs district, S2",+0.092,"[+0.066, +0.111]",< 0.001,,supported
+H3-province,Kharif,,district CV vs leave-one-province-out,+0.120,"[+0.102, +0.134]",< 0.001,,supported
+H4-untuned,Kharif,,untuned LightGBM vs RF,+0.040,"[+0.023, +0.053]",< 0.001,,supported
+H4-tuning,Kharif,,tuned vs untuned LightGBM,+0.022,"[+0.014, +0.032]",< 0.001,,supported
+H1b,both,yes,fusion gain in Kharif minus fusion gain in Rabi,+0.002,"[-0.012, +0.015]",0.820,0.820,no clear difference
+H4-xgb,Rabi,,tuned XGBoost vs RF,,,,,pending
+H4-cat,Rabi,,tuned CatBoost vs RF,,,,,pending
+H4-xgb,Kharif,,tuned XGBoost vs RF,,,,,pending
+H4-cat,Kharif,,tuned CatBoost vs RF,,,,,pending
