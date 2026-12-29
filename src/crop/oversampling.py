@@ -35,14 +35,12 @@ def smote_rows(
     scaler = StandardScaler()
     scaled = scaler.fit_transform(imputer.fit_transform(features))
     k = min(k_neighbors, int(counts[list(strategy)].min()) - 1)
-    resampled, new_labels = SMOTE(
-        sampling_strategy=strategy, k_neighbors=k, random_state=seed
-    ).fit_resample(scaled, labels.to_numpy())
+    resampled, new_labels = SMOTE(sampling_strategy=strategy, k_neighbors=k, random_state=seed).fit_resample(
+        scaled, labels.to_numpy()
+    )
 
     n_real = len(features)
-    synthetic = pd.DataFrame(
-        scaler.inverse_transform(resampled[n_real:]), columns=features.columns
-    )
+    synthetic = pd.DataFrame(scaler.inverse_transform(resampled[n_real:]), columns=features.columns)
     synthetic_labels = pd.Series(new_labels[n_real:], name=labels.name)
 
     rng = np.random.default_rng(seed)

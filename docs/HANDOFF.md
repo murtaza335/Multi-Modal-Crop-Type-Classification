@@ -1,5 +1,7 @@
 # Handoff: GPU machine runs tuned XGBoost and CatBoost (RQ4)
 
+> **Finished (2026-12-30):** the runs described below are complete and merged; this file is kept as a record. Results: [final_report.pdf](final_report.pdf).
+
 For the agent on the second machine (the one with a CUDA GPU). Written 2026-12-23. Read `AGENTS.md` first; its
 rules are binding. Background: `docs/RESEARCH_PLAN.md` (why), and the 2026-12-23 entries in `docs/DECISIONS.md`
 (the fixed protocol, the 25% tuning budget, the two-machine split). This file says **exactly what your machine

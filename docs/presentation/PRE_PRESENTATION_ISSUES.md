@@ -1,5 +1,8 @@
 # Pre-presentation issues
 
+> **Update 2026-12-30:** the tuned XGBoost and CatBoost runs are finished. Items below that call them pending are
+> out of date; see the [final report](../final_report.pdf).
+
 Checked on 2026-12-23 against the code, `results/rq/`, `results/cv/` and the draft `docs/final_report.pdf`
 (branch `rq/full-runs-laptop`, commit `06751ee`). No source code or results were changed while preparing this.
 

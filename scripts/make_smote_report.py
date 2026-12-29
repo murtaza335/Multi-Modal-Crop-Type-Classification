@@ -100,7 +100,9 @@ def macro_f1_chart() -> str:
             parts.append(svg_text(lab - 8, y + 12, label, 11, INK, "end"))
             parts.append(f'<rect x="{lab}" y="{y}" width="{bar:.1f}" height="15" rx="3" fill="{color}"/>')
             parts.append(svg_text(lab + bar + 6, y + 12, f"{v:.3f}", 11, INK))
-        parts.append(f'<line x1="{lab}" y1="{y0 + top - 4}" x2="{lab}" y2="{y0 + top + row * len(keys) - 4}" stroke="{MUTED}"/>')
+        parts.append(
+            f'<line x1="{lab}" y1="{y0 + top - 4}" x2="{lab}" y2="{y0 + top + row * len(keys) - 4}" stroke="{MUTED}"/>'
+        )
         panels.append("".join(parts))
     h = 2 * (top + row * len(keys) + 18)
     legend = "".join(
@@ -133,15 +135,15 @@ def per_class_chart() -> str:
             x = mid if v >= 0 else mid - length
             color = BLUE if v >= 0 else ORANGE
             parts.append(svg_text(x0 + lab - 6, y + 11, f"{c} ({int(sup[c])})", 10, INK, "end"))
-            parts.append(f'<rect x="{x:.1f}" y="{y}" width="{max(length, 1):.1f}" height="12" rx="2" fill="{color}"/>')
+            parts.append(
+                f'<rect x="{x:.1f}" y="{y}" width="{max(length, 1):.1f}" height="12" rx="2" fill="{color}"/>'
+            )
             lx = mid + length + 4 if v >= 0 else mid - length - 4
             parts.append(svg_text(lx, y + 10, f"{v:+.3f}", 9.5, MUTED, "start" if v >= 0 else "end"))
         n = len(order)
         parts.append(f'<line x1="{mid}" y1="26" x2="{mid}" y2="{30 + n * row}" stroke="{MUTED}"/>')
         cols.append("".join(parts))
-    n_max = max(
-        ((class_table(BOOST, s, "lightgbm").support < RARE_BELOW).sum() for s in SEASONS)
-    )
+    n_max = max(((class_table(BOOST, s, "lightgbm").support < RARE_BELOW).sum() for s in SEASONS))
     h = 36 + n_max * row + 22
     legend = (
         f'<rect x="120" y="{h - 16}" width="12" height="12" rx="2" fill="{BLUE}"/>'
@@ -170,9 +172,17 @@ def results_table(season: str) -> str:
 
 
 def key_class_table() -> str:
-    picks = [("Rabi", "Chickpea"), ("Rabi", "Berseem"), ("Rabi", "Onion"), ("Rabi", "Sunflower"),
-             ("Rabi", "Coriander"), ("Kharif", "Groundnut"), ("Kharif", "Sesame"),
-             ("Kharif", "Millet"), ("Kharif", "Chillies")]
+    picks = [
+        ("Rabi", "Chickpea"),
+        ("Rabi", "Berseem"),
+        ("Rabi", "Onion"),
+        ("Rabi", "Sunflower"),
+        ("Rabi", "Coriander"),
+        ("Kharif", "Groundnut"),
+        ("Kharif", "Sesame"),
+        ("Kharif", "Millet"),
+        ("Kharif", "Chillies"),
+    ]
     rows = []
     for season, cls in picks:
         a, b = class_table(BOOST, season, "lightgbm").loc[cls], class_table(SQRT, season, "lightgbm").loc[cls]
@@ -190,7 +200,9 @@ def page() -> str:
     gx = {s: fold_gain(s, "xgboost") for s in SEASONS}
     rf_rand = {s: summary(CV, s, "rf") for s in SEASONS}  # district numbers; random read below
     rand = {
-        s: pd.read_csv(CV / f"{s}_summary.csv", header=[0, 1], index_col=[0, 1]).loc[("random", "rf")][("macro_f1", "mean")]
+        s: pd.read_csv(CV / f"{s}_summary.csv", header=[0, 1], index_col=[0, 1]).loc[("random", "rf")][
+            ("macro_f1", "mean")
+        ]
         for s in SEASONS
     }
     gaps = {s: rand[s] - rf_rand[s][0] for s in SEASONS}
@@ -215,8 +227,8 @@ svg, table, .box, .warn {{ break-inside: avoid; }} h2, h3 {{ break-after: avoid;
 
 <div class="box"><b>In one paragraph.</b> We added synthetic examples of rare crops (SMOTE) to the training data of the gradient
 boosters, inside every cross-validation fold. It was the best configuration we have run: LightGBM reached macro-F1
-{summary(SQRT,'Rabi','lightgbm')[0]:.3f} in Rabi and {summary(SQRT,'Kharif','lightgbm')[0]:.3f} in Kharif, against
-{summary(BOOST,'Rabi','lightgbm')[0]:.3f} and {summary(BOOST,'Kharif','lightgbm')[0]:.3f} for the weighted booster. It also eased the
+{summary(SQRT, "Rabi", "lightgbm")[0]:.3f} in Rabi and {summary(SQRT, "Kharif", "lightgbm")[0]:.3f} in Kharif, against
+{summary(BOOST, "Rabi", "lightgbm")[0]:.3f} and {summary(BOOST, "Kharif", "lightgbm")[0]:.3f} for the weighted booster. It also eased the
 over-calling of rare crops a little (rare-class precision up, recall about level). But the gain is small, and it did <b>not</b> reach
 the very rarest crops, which is where we hoped it would help.</div>
 
@@ -232,14 +244,14 @@ the very rarest crops, which is where we hoped it would help.</div>
 <h2>2. Results against the other experiments</h2>
 <p>District-grouped CV, mean of 5 folds. "Rare" means classes with fewer than {RARE_BELOW:,} held-out points, excluding <i>other</i> (15 classes in Rabi, 10 in Kharif); rare precision and recall are the average over those classes from the pooled confusion matrix.</p>
 {macro_f1_chart()}
-<h3>Rabi</h3>{results_table('Rabi')}
-<h3>Kharif</h3>{results_table('Kharif')}
+<h3>Rabi</h3>{results_table("Rabi")}
+<h3>Kharif</h3>{results_table("Kharif")}
 <p class="note">CatBoost was run too and is worse than the other two boosters with or without SMOTE (Rabi 0.534, Kharif 0.499 with SMOTE + sqrt); it is left out of the charts. "RF + duplicated" is the earlier experiment on branch experiment/rare-crop-oversampling (one crop per season duplicated, rare precision/recall not recorded there).</p>
 
 <h2>3. Is the gain real?</h2>
 <p>Fold-to-fold spread is about 0.03 macro-F1, which is larger than the gain, so the means alone prove nothing. The better test is paired: on the same fold, does SMOTE beat the weighted booster?
-For LightGBM + SMOTE (sqrt) the answer was yes in <b>{pos(g['Rabi'])}</b> Rabi folds (mean +{g['Rabi'].mean():.3f}) and <b>{pos(g['Kharif'])}</b> Kharif folds (mean +{g['Kharif'].mean():.3f}); for XGBoost {pos(gx['Rabi'])} and {pos(gx['Kharif'])} (mean +{gx['Rabi'].mean():.3f} and +{gx['Kharif'].mean():.3f}).
-So the improvement is small but consistent, not a fluke of one fold. With only 5 folds we cannot put a proper confidence interval on it. Without any weights the Kharif result is not consistent (LightGBM mean {pd.read_csv(NONE/'Kharif_folds.csv').query("model=='lightgbm'").macro_f1.mean() - pd.read_csv(BOOST/'Kharif_folds.csv').query("model=='lightgbm'").macro_f1.mean():+.3f}), so softer weights are the better setting.</p>
+For LightGBM + SMOTE (sqrt) the answer was yes in <b>{pos(g["Rabi"])}</b> Rabi folds (mean +{g["Rabi"].mean():.3f}) and <b>{pos(g["Kharif"])}</b> Kharif folds (mean +{g["Kharif"].mean():.3f}); for XGBoost {pos(gx["Rabi"])} and {pos(gx["Kharif"])} (mean +{gx["Rabi"].mean():.3f} and +{gx["Kharif"].mean():.3f}).
+So the improvement is small but consistent, not a fluke of one fold. With only 5 folds we cannot put a proper confidence interval on it. Without any weights the Kharif result is not consistent (LightGBM mean {pd.read_csv(NONE / "Kharif_folds.csv").query("model=='lightgbm'").macro_f1.mean() - pd.read_csv(BOOST / "Kharif_folds.csv").query("model=='lightgbm'").macro_f1.mean():+.3f}), so softer weights are the better setting.</p>
 
 <h2>4. Where the gain came from</h2>
 <p>Change in per-class F1 for LightGBM, SMOTE (sqrt) minus weighted, for all non-<i>other</i> classes below {RARE_BELOW:,} held-out points. Held-out size in brackets.</p>
@@ -250,7 +262,7 @@ So the improvement is small but consistent, not a fluke of one fold. With only 5
 <h2>5. Why it did not improve more</h2>
 <p>These are our explanations. The first three are supported by the saved results; the rest are plausible but <b>not tested yet</b>.</p>
 <ol>
-<li><b>The main problem is district shift, not too few examples. (Supported.)</b> For plain Random Forest, random CV gives macro-F1 {rand['Rabi']:.3f} (Rabi) and {rand['Kharif']:.3f} (Kharif), against {rf_rand['Rabi'][0]:.3f} and {rf_rand['Kharif'][0]:.3f} under district CV, a gap of {gaps['Rabi']:.2f} and {gaps['Kharif']:.2f}. A crop looks different in a district the model has not seen. SMOTE only creates points between existing training points, so it adds no information about how the crop looks elsewhere. Extra copies of known districts cannot fix a new-district error.</li>
+<li><b>The main problem is district shift, not too few examples. (Supported.)</b> For plain Random Forest, random CV gives macro-F1 {rand["Rabi"]:.3f} (Rabi) and {rand["Kharif"]:.3f} (Kharif), against {rf_rand["Rabi"][0]:.3f} and {rf_rand["Kharif"][0]:.3f} under district CV, a gap of {gaps["Rabi"]:.2f} and {gaps["Kharif"]:.2f}. A crop looks different in a district the model has not seen. SMOTE only creates points between existing training points, so it adds no information about how the crop looks elsewhere. Extra copies of known districts cannot fix a new-district error.</li>
 <li><b>Some of the rare crops look like other crops. (Supported.)</b> From the pooled confusion matrices: Millet is predicted as Maize 26% of the time and as Sorghum 15%, versus 21% correct; Chillies are called Cotton 54% of the time; Coriander goes to mustard (29%) and Berseem (24%). When the signal itself is similar, more examples of the rare class just move the boundary, and precision drops if it moves too far.</li>
 <li><b>Weights already did most of the correcting. (Supported.)</b> The weighted boosters already raised rare-class recall; what SMOTE added was a gentler, more precise version of the same effect, which is why precision improved while recall stayed roughly flat.</li>
 <li><b>One target for every class. (Not tested.)</b> Raising everything to 1,500 inflates a class with about 200 training points seven-fold, so synthetic rows outnumber real ones and the booster mostly learns the few real points it started with.</li>
@@ -292,9 +304,17 @@ def main() -> None:
         src = Path(tmp) / "report.html"
         src.write_text(page(), encoding="utf-8")
         subprocess.run(
-            [chrome, "--headless", "--no-sandbox", "--disable-gpu", "--no-pdf-header-footer",
-             f"--print-to-pdf={OUT}", src.as_uri()],
-            check=True, capture_output=True,
+            [
+                chrome,
+                "--headless",
+                "--no-sandbox",
+                "--disable-gpu",
+                "--no-pdf-header-footer",
+                f"--print-to-pdf={OUT}",
+                src.as_uri(),
+            ],
+            check=True,
+            capture_output=True,
         )
     print(f"wrote {OUT}")
 

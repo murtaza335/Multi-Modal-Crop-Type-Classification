@@ -1,5 +1,9 @@
 # Quick Revision Sheet
 
+> **Update 2026-12-30:** the tuned XGBoost and CatBoost runs are finished and included below. LightGBM is no longer
+> the single best model (the tuned boosters score almost the same), and the "Don't" about presenting them as done
+> no longer applies. See the [final report](../final_report.pdf).
+
 **Crop-type classification in Pakistan · Sentinel-1 + Sentinel-2 · one model per season · district-grouped CV**
 
 ## Dataset
@@ -50,8 +54,8 @@ S2-only 157 · S1-only 36 · stats: max, min, mean, std, amp, slope · names `s2
 |---|---|---|
 | Majority baseline | 0.042 (acc 0.566) | 0.031 (acc 0.392) |
 | RF fixed / tuned | 0.549 / 0.585 | 0.530 / 0.560 |
-| CatBoost fixed / tuned | 0.503 / *pending* | 0.485 / *pending* |
-| XGBoost fixed / tuned | 0.557 / *pending* | 0.555 / *pending* |
+| CatBoost fixed / tuned | 0.503 / 0.597 | 0.485 / 0.590 |
+| XGBoost fixed / tuned | 0.557 / 0.592 | 0.555 / 0.591 |
 | LightGBM fixed | 0.570 ± 0.036 | 0.567 ± 0.035 |
 | **LightGBM tuned (best)** | **0.591 ± 0.027**, κ 0.717, acc 0.808 | **0.590 ± 0.033**, κ 0.780, acc 0.822 |
 
