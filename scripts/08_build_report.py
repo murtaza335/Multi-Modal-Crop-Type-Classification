@@ -226,6 +226,7 @@ def inline_html(text: str) -> str:
     text = html.escape(text)
     text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
     text = re.sub(r"\*(.+?)\*", r"<i>\1</i>", text)
+    text = re.sub(r"(https://[^\s)]+)", r"<a href='\1'>\1</a>", text)
     return re.sub(r"`(.+?)`", r"<code>\1</code>", text)
 
 
@@ -924,7 +925,7 @@ th, td {{ border-bottom: 1px solid #dddddd; padding: 3px 6px; text-align: left; 
 .long td, .long th {{ padding: 2px 4px; white-space: nowrap; }}
 thead tr:first-child th {{ border-top: 1.2px solid #555555; border-bottom: 1.2px solid #555555; }}
 tbody tr:last-child td {{ border-bottom: 1.2px solid #555555; }}
-code {{ font-size: 9.5pt; }}
+code {{ font-size: 9.5pt; }} a {{ color: #1757ac; text-decoration: none; overflow-wrap: anywhere; }}
 """
 
 

@@ -8,6 +8,8 @@
 
 {{authors:Machine Learning Project · Final Report · December 2026}}
 
+{{authors:Code: https://github.com/murtaza335/Multi-Modal-Crop-Type-Classification}}
+
 ## Abstract
 
 We classify crops and land cover in Pakistan from monthly Sentinel-1 radar and Sentinel-2 optical time series, using 136,764 field observations from the 2022–23 Rabi and Kharif seasons. One model is trained per season and evaluated on districts excluded from training. The tuned gradient-boosting models reach a macro-F1 of about 0.59 in both seasons. Using the full season instead of a single image gives the largest improvement ({{H2.Rabi.delta}} macro-F1 in Rabi, {{H2.Kharif.delta}} in Kharif). Adding radar to optical data gives a smaller, consistent gain ({{H1a.Rabi.delta}} and {{H1a.Kharif.delta}}) that is not measurably larger in the monsoon season. Random cross-validation overstates macro-F1 by {{H3.Rabi.size}} and {{H3.Kharif.size}}. Major crops such as wheat and rice are mapped reliably; rare crops such as millet are not.
@@ -121,7 +123,7 @@ The current models suit major crops better than rare ones. The next steps are to
 
 ## 7. Reproducibility
 
-The project repository holds all code, settings and result tables; each run records its settings, features and code version. The numbered programs in `scripts/` (01–08) run the pipeline from the raw survey to this report, and `scripts/run_matrix.py` runs the experiments.
+The project repository (https://github.com/murtaza335/Multi-Modal-Crop-Type-Classification) holds all code, settings and result tables; each run records its settings, features and code version. The numbered programs in `scripts/` (01–08) run the pipeline from the raw survey to this report, and `scripts/run_matrix.py` runs the experiments.
 
 {{pagebreak}}
 

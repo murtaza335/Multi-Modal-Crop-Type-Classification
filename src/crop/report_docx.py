@@ -8,6 +8,7 @@ import pandas as pd
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
@@ -27,7 +28,8 @@ def write_docx(blocks: list[dict], path: Path, title: str, authors: str) -> None
         if kind == "title":
             doc.add_paragraph(block["text"], style="Title")
         elif kind == "authors":
-            p = doc.add_paragraph(block["text"])
+            p = doc.add_paragraph()
+            _inline(p, block["text"])
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p.paragraph_format.space_after = Pt(2)
         elif kind == "heading":
@@ -136,15 +138,26 @@ def _caption(doc, block: dict, keep_next: bool = False) -> None:
 
 
 def _inline(paragraph, text: str) -> None:
-    for part in re.split(r"(\*\*.+?\*\*|\*.+?\*|`.+?`)", text):
+    for part in re.split(r"(\*\*.+?\*\*|\*.+?\*|`.+?`|https://[^\s)]+)", text):
         if part.startswith("**"):
             paragraph.add_run(part[2:-2]).bold = True
         elif part.startswith("*") and len(part) > 2:
             paragraph.add_run(part[1:-1]).italic = True
+        elif part.startswith("https://"):
+            _link(paragraph, part)
         elif part.startswith("`"):
             paragraph.add_run(part[1:-1]).font.name = "Consolas"
         elif part:
             paragraph.add_run(part)
+
+
+def _link(paragraph, url: str) -> None:
+    link = OxmlElement("w:hyperlink")
+    link.set(qn("r:id"), paragraph.part.relate_to(url, RT.HYPERLINK, is_external=True))
+    run = paragraph.add_run(url)
+    run.font.color.rgb = ACCENT
+    link.append(run._r)
+    paragraph._p.append(link)
 
 
 def _table(doc, frame: pd.DataFrame) -> None:
