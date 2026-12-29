@@ -1,0 +1,68 @@
+{
+  "season": "Rabi",
+  "dev": false,
+  "n_points": 43834,
+  "n_districts": 64,
+  "n_folds": 5,
+  "seed": 42,
+  "min_class_points": 300,
+  "n_features": 193,
+  "models": [
+    "lightgbm",
+    "xgboost",
+    "catboost"
+  ],
+  "schemes": [
+    "district"
+  ],
+  "run_at": "2026-12-21T11:27:42",
+  "boosting_weights": "none per training fold after label merging",
+  "smote_target": 1500,
+  "boosting_params": {
+    "lightgbm": {
+      "boosting_type": "gbdt",
+      "colsample_bytree": 0.5,
+      "importance_type": "split",
+      "learning_rate": 0.1,
+      "max_depth": 5,
+      "min_child_samples": 20,
+      "min_child_weight": 0.001,
+      "min_split_gain": 0.0,
+      "n_estimators": 60,
+      "n_jobs": 6,
+      "num_leaves": 31,
+      "random_state": 42,
+      "reg_alpha": 0.0,
+      "reg_lambda": 0.0,
+      "subsample": 1.0,
+      "subsample_for_bin": 200000,
+      "subsample_freq": 0,
+      "max_bin": 63,
+      "verbosity": -1,
+      "force_col_wise": true
+    },
+    "xgboost": {
+      "objective": "binary:logistic",
+      "colsample_bytree": 0.5,
+      "enable_categorical": true,
+      "learning_rate": 0.1,
+      "max_bin": 64,
+      "max_depth": 5,
+      "n_estimators": 60,
+      "n_jobs": 6,
+      "random_state": 42,
+      "tree_method": "hist"
+    },
+    "catboost": {
+      "iterations": 60,
+      "learning_rate": 0.1,
+      "depth": 5,
+      "rsm": 0.5,
+      "border_count": 63,
+      "thread_count": 6,
+      "random_seed": 42,
+      "verbose": false,
+      "allow_writing_files": false
+    }
+  }
+}

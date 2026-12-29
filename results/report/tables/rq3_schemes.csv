@@ -1,0 +1,6 @@
+Setting,Rabi macro-F1,Rabi kappa,Kharif macro-F1,Kharif kappa
+"LightGBM, random folds",0.680 ± 0.006,0.743 ± 0.005,0.671 ± 0.007,0.802 ± 0.005
+"LightGBM, district folds",0.570 ± 0.036,0.683 ± 0.014,0.567 ± 0.035,0.756 ± 0.017
+"LightGBM, leave one province out",0.419 ± 0.028,0.567 ± 0.086,0.375 ± 0.059,0.592 ± 0.158
+"Random Forest, random folds",0.699 ± 0.007,0.758 ± 0.004,0.672 ± 0.004,0.817 ± 0.002
+"Random Forest, district folds",0.549 ± 0.041,0.677 ± 0.015,0.530 ± 0.036,0.771 ± 0.019

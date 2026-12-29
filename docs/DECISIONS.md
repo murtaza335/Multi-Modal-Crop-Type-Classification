@@ -53,3 +53,106 @@ Changing an earlier decision = a new entry that references the old one.
 - [ ] Exact "other" threshold per season (~300 points).
 - [ ] Fate of the 2,085 rows without an ID date.
 - [ ] Grouping: district vs route — district is the plan; route-grouped CV could be an extra comparison.
+
+## 2026-12-19 · Gradient boosting on original survey rows
+
+- Compare LightGBM, CatBoost and XGBoost with the saved weighted Random Forest on identical district
+  folds and 193 seasonal features. Check saved fold assignments before training. Keep missing values.
+- Fit label encoding and inverse-frequency sample weights on the merged training labels of each fold.
+  Each survey point appears once in its original training partition. Use fixed settings for this first
+  comparison (60 rounds, depth 5, learning rate 0.1, feature sampling 0.5). Tuning remains a separate step.
+- Run `uv run python scripts/05_train_cv.py --district-only --models lightgbm,catboost,xgboost`.
+  Add `--dev` for the development sample. Configurations, fold metrics, per-class F1 and pooled
+  confusion matrices are in `results/cv/district_lightgbm_catboost_xgboost/`.
+- The configuration records estimator constructor parameters. XGBoost's classifier changes its default
+  `binary:logistic` objective to `multi:softprob` at fit time for the multiclass labels in every fold.
+
+## 2026-12-21 · SMOTE oversampling experiment (branch `experiment/smote-boosting`)
+
+- **Setup.** Inside each training fold, after the rare-class merge, every class with fewer than 1500 rows is raised to 1500 with SMOTE (`crop.oversampling.smote_rows`, k = 5). The `other` class is never oversampled. Held-out districts are untouched. SMOTE runs on median-imputed, standardised training rows; each synthetic row then takes the missing-month pattern of a real row of its class, so boosters cannot tell real from synthetic by "no gaps".
+- **Variants.** Sample weights `sqrt` (square root of inverse frequency) and `none`, compared with the earlier `balanced` weights without SMOTE. Same district folds, same 193 features, same booster settings. Output: `results/cv/district_lightgbm_xgboost_catboost_smote1500_{sqrt,none}/`.
+- **Result (district folds, macro-F1, LightGBM).** Rabi 0.570 -> 0.585 (sqrt) / 0.583 (none); Kharif 0.567 -> 0.575 (sqrt) / 0.565 (none). Kappa and accuracy rise more (precision recovers, recall drops slightly). Fold-to-fold std is about 0.03, so the macro-F1 gain is within noise. CatBoost is worse than the other two with SMOTE.
+- **Conclusion.** SMOTE with softer weights trades a little rare-class recall for precision, which addresses the over-calling, but does not clearly lift macro-F1. Not adopted as default; decide after threshold tuning and feature work.
+
+## 2026-12-19 · Rare-crop oversampling experiment (branch `experiment/rare-crop-oversampling`, results only)
+
+Brought over on 2026-12-23 without merging the branch (it would delete the boosting results and overwrite the
+2026-12-19 boosting entry above).
+
+- Compare the class-weighted Random Forest with the same forest trained on randomly duplicated onion rows
+  (Rabi) and millet rows (Kharif): the target count is doubled by sampling with replacement inside each
+  training fold, after the rare-class merge. Same five district folds; held-out rows untouched.
+- Full data: pooled millet F1 0.076 -> 0.115 (recall 4.7% -> 7.9%); onion F1 0.297 -> 0.301 (recall
+  18.2% -> 19.1%, precision 81.1% -> 71.1%). Mean macro-F1 0.5495 -> 0.5553 (Rabi), 0.5301 -> 0.5320
+  (Kharif). Within fold noise; not adopted. Results in `results/cv/oversampling/`.
+
+## 2026-12-23 · Research-question protocol (see `docs/RESEARCH_PLAN.md`)
+
+Fixed before any of the research-question runs.
+
+- **Hypotheses.**
+  - H1a: fused S1+S2 beats S2 alone.
+  - H1b: the fusion gain is larger in Kharif than in Rabi.
+  - H1c: the fusion gain is larger with single-date images than with monthly composites.
+  - H2: the season series beats a single image near the survey date.
+  - H3: district-grouped CV scores lower than random CV.
+  - H4a: LightGBM beats Random Forest, both tuned inside the folds.
+  - H4b (descriptive): maize and sugarcane are separated mainly by the timing of growth.
+  - Primary family, Holm-corrected together: H1a×2 seasons, H1b, H2 (fused)×2, H3×2, H4a×2.
+- **Reference model for RQ1–RQ3:** LightGBM with the fixed settings in `crop.models.lightgbm`,
+  `balanced` sample weights, **no SMOTE**. The SMOTE gain (2026-12-21) is within fold noise and would
+  interact with the feature set. Random Forest repeats the main comparisons as a robustness check.
+- **Comparison statistics.**
+  - Out-of-fold predictions are saved per run.
+  - Primary: a district cluster bootstrap (2,000 replicates, seed 42) of the difference in macro-F1 and
+    kappa between two runs on the same points, with a two-sided bootstrap p and Holm correction across
+    the primary family.
+  - A difference is called *supported* only if the adjusted p < 0.05 **and** |Δ macro-F1| ≥ 0.01.
+  - Per-fold differences and McNemar are reported as secondary information.
+  - Macro-F1 inside comparisons is taken over the classes present in the truth, so both runs are scored
+    on the same class set.
+- **Single date:** for each point, the nearest clear S2 observation within ±15 days of its survey date
+  (per pixel, Earth Engine `qualityMosaic` on closeness), and the nearest S1 observation within ±6 days in
+  the district's orbit direction. The same 20 m circle median. Days from the survey date are metadata,
+  never a feature.
+- **Survey-month composite** (`*_svm`): the monthly composite of the point's survey month. This is a
+  single-month stand-in for a single image that needs no new extraction.
+- **Tuning (RQ4):** nested. The outer loop is the saved district folds. The inner loop is a 3-fold
+  `StratifiedGroupKFold` by district on the outer training rows only, with the rare merge and weights
+  redone inside each inner fold. Each model gets the same random-search budget, selected on inner
+  macro-F1. Never tune on the development sample and score on the full data (dev points sit in the full
+  test folds).
+- **Label map frozen** at the version on `master`, the one every saved result was produced with. The 13
+  changed rows on `experiment/gradient-boosting` are not applied; adopting them needs a team review and
+  a rerun of every run.
+
+## 2026-12-23 · Tuning budget (RQ4)
+
+- The nested search (12 random configurations x 3 inner district folds per outer fold) runs on a **25% sample of
+  each outer training set, drawn within every district** (`--tune-fraction 0.25`). Full-size inner searches were
+  timed at about 30-40 h on the project laptop; 25% is about 10-12 h. The chosen configuration is refitted on
+  100% of the outer training rows and tested once on the held-out districts, so tuning never sees test data.
+  Boosters stop early on the inner validation fold (up to 800 rounds, patience 30); the refit uses the median
+  best round count. Decided by the project owner, 2026-12-23.
+- **Comparisons across fold schemes (H3, added 2026-12-23).** Random, district and province folds merge different
+  rare classes into `other`, so one point can be `Onion` in one run and `other` in the other. For such a
+  comparison, every class merged in either run is treated as `other` in both runs (truth and predictions); the
+  merged classes are listed in `hypotheses.csv` (`merged_for_comparison`). Comparisons on the same folds are
+  unaffected.
+
+## 2026-12-23 · Two machines and GPU for XGBoost / CatBoost (RQ4)
+
+- **Split of the full runs.**
+  - The laptop (12 CPU cores) runs every untuned row of `results/rq/matrix.csv` plus tuned Random Forest
+    (R23) and tuned LightGBM (R24).
+  - A second machine with a CUDA GPU runs tuned XGBoost (R25) and tuned CatBoost (R26) with `--device cuda`.
+  - Every primary comparison (RQ1-RQ3, H4a = LightGBM vs RF) stays within the laptop; the GPU runs enter only
+    secondary comparisons (H4-xgb, H4-cat). Each run's `config.json` records `device_used` and `machine`.
+- **Same environment check.** Before running, the second machine runs `scripts/check_machine.py`, which refits the
+  reference LightGBM on CPU and must reproduce the committed fold scores exactly (tolerance 1e-6). The laptop
+  passed with difference 0.
+- **CatBoost on GPU has no `rsm`** (column sampling is unsupported on GPU for multiclass). It is dropped from
+  CatBoost's search space and settings on GPU; the report states this. Random Forest and LightGBM always run on
+  CPU (scikit-learn has no GPU forest, cuML's forest cannot take missing values, and LightGBM's GPU mode is
+  rarely faster at this table size).
+- If the second machine fails the check, or has no usable GPU, the laptop runs R25 and R26 on CPU afterwards.

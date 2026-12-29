@@ -73,3 +73,23 @@ def test_score_reports_kappa_zero_for_constant_guess():
     y = pd.Series(["a", "b", "a", "b"])
     out = score(y, np.array(["a"] * 4), ["a", "b"])
     assert out["kappa"] == 0 and out["accuracy"] == 0.5
+
+
+def test_boosting_encodes_and_weights_each_fold_and_decodes_column_predictions():
+    table = pd.DataFrame({"label": ["Rice", "Rice", "Wheat", "Maize", "Wheat", "Wheat"]})
+    table["x"] = table.index
+    folds = np.array([0, 0, 0, 1, 1, 1])
+
+    class RecordingBooster:
+        def fit(self, features, labels, sample_weight):
+            np.testing.assert_array_equal(np.unique(labels), [0, 1])
+            np.testing.assert_allclose(np.bincount(labels, weights=sample_weight), [1.5, 1.5])
+
+        def predict(self, features):
+            return np.zeros((len(features), 1), dtype=int)
+
+    result = run_scheme(table, ["x"], folds, RecordingBooster, min_points=1, n_full=6, balanced_boosting=True)
+    matrix = result["confusion"]
+    # Each held-out crop absent from training is evaluated as "other".
+    assert matrix.loc[OTHER, "Maize"] == 2
+    assert matrix.loc[OTHER, "Rice"] == 1

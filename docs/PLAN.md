@@ -3,6 +3,8 @@
 Status legend: `[ ]` todo · `[~]` in progress · `[x]` done. Owners are placeholders — fill in at the first team meeting.
 Deadline / submission date: **TBD** (add here once known, then back-plan the phases).
 
+The remaining work to answer RQ1–RQ4 and build the final report is planned in [RESEARCH_PLAN.md](RESEARCH_PLAN.md).
+
 ## Phase 0 — Setup
 - [x] Context files (AGENTS.md, docs/), repo skeleton, `pyproject.toml`
 - [x] Local Git repo and shared GitHub remote verified
@@ -33,26 +35,28 @@ Goal: `data/interim/labels.parquet`, one clean row per usable point. See `docs/D
 - [x] S1: GRD IW, VV, VH, VH/VV ratio, monthly median (dB), one orbit direction per district and season
 - [x] Buffer median per point (20 m) + buffer heterogeneity (`s2_ndvi_buffer_std`)
 - [x] Season windows: Rabi Nov 2022–Apr 2023, Kharif May–Oct 2023
-- [ ] Single-date features (nearest clear image to survey date) for RQ2
+- [x] Single-date features (nearest clear image to survey date) for RQ2: all points, 0 failures (`--single-date`, `data/features/full_sd/`)
 - [x] Batch export by district × season; idempotent; failure log (`scripts/03_extract_features.py`; tried on one district only)
-- [ ] Scale to all points
+- [x] Scale to all points (monthly and single-date)
 
 **Done when:** every labelled point has a feature row (or a recorded reason it doesn't).
 
 ## Phase 3 — Dataset + temporal features (owner: ?)
 - [x] Join features to labels (`scripts/04_build_dataset.py`); NaNs kept for tree models; % missing per month saved to `results/feature_missing_{season}.csv`. Model inputs are exactly the `s1_*`/`s2_*` feature columns: `lat`, `lon`, `district`, `orbit_pass` and `stage` are never inputs
 - [x] Per-band stats: max, min, mean, std, amplitude, slope (`src/crop/temporal.py`, added to the season tables; 96 columns per season)
-- [ ] Feature-set definitions: `s2`, `s1`, `fused` × `season_series`, `single_date`
+- [x] Feature-set definitions: `s2`, `s1`, `fused` × `series`, `month`, `single`, `first{k}` (`src/crop/feature_sets.py`)
 
 ## Phase 4 — Modelling + validation (owner: ?)
 - [x] CV module: district-grouped 5-fold (main) and random 5-fold (comparison); same folds reused across models
-- [~] Baseline (majority class) and Random Forest done on the dev sample; XGBoost, LightGBM, CatBoost, tuning inside folds still to do
-- [~] Metrics: macro-F1, kappa, per-class F1, confusion matrices done; paired comparison across folds still to do
-- [ ] Ablations (RQ1, RQ2) per season
-- [ ] Stretch: leave-one-province-out; stacking ensemble
+- [x] Majority baseline and Random Forest on development and full data
+- [x] Compare fixed-parameter LightGBM, CatBoost and XGBoost on original development and full data using district folds. [Results](../results/cv/district_lightgbm_catboost_xgboost/)
+- [x] Tune models inside training folds (`--tuned --tune-fraction 0.25`): RF, LightGBM, XGBoost and CatBoost, both seasons
+- [x] Metrics and paired comparison: district bootstrap, Holm, McNemar (`src/crop/compare.py`, `scripts/06_compare.py`)
+- [x] Research-question runs (`results/rq/matrix.csv`): all 70 full runs done, comparisons in `results/rq/hypotheses.csv`
+- [x] Stretch: leave-one-province-out (R21); stacking not planned
 
 ## Phase 5 — Explainability + outputs (owner: ?)
-- [ ] SHAP per class for each season's best model (focus: maize vs sugarcane, rice vs others in Kharif)
-- [ ] Results tables + figures in `results/`
+- [x] SHAP per class for tuned LightGBM, both seasons (`scripts/07_shap.py`, `results/rq/shap/`)
+- [x] Results tables + figures: `scripts/08_build_report.py`
 - [ ] Stretch: demonstration crop map for one well-sampled district (labelled as a demonstration)
-- [ ] Final report + released feature dataset + code
+- [~] Final report (`docs/report_text.md` → `docs/final_report.pdf` and `.docx`): built from the full results; team review and release of the feature dataset + code still open

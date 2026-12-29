@@ -1,0 +1,10 @@
+RQ,Comparison,Season,Δ macro-F1,95% CI,p (Holm),Result
+RQ1,Radar + optical vs optical only,Rabi,+0.032,"[+0.022, +0.041]",0.005,Supported
+RQ1,Radar + optical vs optical only,Kharif,+0.034,"[+0.025, +0.042]",0.005,Supported
+RQ1,"Fusion gain, Kharif vs Rabi",Both,+0.002,"[-0.012, +0.015]",0.820,No clear difference
+RQ2,Full season vs single image,Rabi,+0.216,"[+0.195, +0.235]",0.005,Supported
+RQ2,Full season vs single image,Kharif,+0.245,"[+0.222, +0.262]",0.005,Supported
+RQ3,Random vs district validation,Rabi,+0.075,"[+0.057, +0.089]",0.005,Supported
+RQ3,Random vs district validation,Kharif,+0.084,"[+0.058, +0.105]",0.005,Supported
+RQ4,"LightGBM vs Random Forest, tuned",Rabi,+0.004,"[-0.003, +0.011]",0.416,No clear difference
+RQ4,"LightGBM vs Random Forest, tuned",Kharif,+0.032,"[+0.020, +0.044]",0.005,Supported
