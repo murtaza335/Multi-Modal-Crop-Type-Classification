@@ -6,6 +6,8 @@
 
 {{authors:Ayan ur Rehman (518151) · Hammad Asim Kayani (513776)}}
 
+{{authors:Instructor: Muhammad Imran Malik}}
+
 {{authors:Machine Learning Project · Final Report · December 2026}}
 
 {{authors:Code: https://github.com/murtaza335/Multi-Modal-Crop-Type-Classification}}
