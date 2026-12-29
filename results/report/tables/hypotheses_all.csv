@@ -16,6 +16,8 @@ H3-rf,Rabi,,"random vs district, RF",+0.110,"[+0.089, +0.127]",< 0.001,,supporte
 H3-s2,Rabi,,"random vs district, S2",+0.080,"[+0.061, +0.097]",< 0.001,,supported
 H3-province,Rabi,,district CV vs leave-one-province-out,+0.097,"[+0.077, +0.116]",< 0.001,,supported
 H4-untuned,Rabi,,untuned LightGBM vs RF,+0.016,"[-0.000, +0.032]",0.058,,no clear difference
+H4-xgb,Rabi,,tuned XGBoost vs RF,+0.005,"[-0.001, +0.012]",0.134,,no clear difference
+H4-cat,Rabi,,tuned CatBoost vs RF,+0.011,"[+0.005, +0.018]",< 0.001,,supported
 H4-tuning,Rabi,,tuned vs untuned LightGBM,+0.023,"[+0.016, +0.030]",< 0.001,,supported
 H1a,Kharif,yes,"fused vs S2, season series",+0.034,"[+0.025, +0.042]",< 0.001,0.005,supported
 H2,Kharif,yes,"series vs single date, fused",+0.245,"[+0.222, +0.262]",< 0.001,0.005,supported
@@ -34,9 +36,7 @@ H3-rf,Kharif,,"random vs district, RF",+0.123,"[+0.092, +0.147]",< 0.001,,suppor
 H3-s2,Kharif,,"random vs district, S2",+0.092,"[+0.066, +0.111]",< 0.001,,supported
 H3-province,Kharif,,district CV vs leave-one-province-out,+0.120,"[+0.102, +0.134]",< 0.001,,supported
 H4-untuned,Kharif,,untuned LightGBM vs RF,+0.040,"[+0.023, +0.053]",< 0.001,,supported
+H4-xgb,Kharif,,tuned XGBoost vs RF,+0.034,"[+0.023, +0.045]",< 0.001,,supported
+H4-cat,Kharif,,tuned CatBoost vs RF,+0.034,"[+0.022, +0.043]",< 0.001,,supported
 H4-tuning,Kharif,,tuned vs untuned LightGBM,+0.022,"[+0.014, +0.032]",< 0.001,,supported
 H1b,both,yes,fusion gain in Kharif minus fusion gain in Rabi,+0.002,"[-0.012, +0.015]",0.820,0.820,no clear difference
-H4-xgb,Rabi,,tuned XGBoost vs RF,,,,,pending
-H4-cat,Rabi,,tuned CatBoost vs RF,,,,,pending
-H4-xgb,Kharif,,tuned XGBoost vs RF,,,,,pending
-H4-cat,Kharif,,tuned CatBoost vs RF,,,,,pending

@@ -50,13 +50,13 @@ Goal: `data/interim/labels.parquet`, one clean row per usable point. See `docs/D
 - [x] CV module: district-grouped 5-fold (main) and random 5-fold (comparison); same folds reused across models
 - [x] Majority baseline and Random Forest on development and full data
 - [x] Compare fixed-parameter LightGBM, CatBoost and XGBoost on original development and full data using district folds. [Results](../results/cv/district_lightgbm_catboost_xgboost/)
-- [~] Tune models inside training folds: code done and tested on the dev sample (`--tuned --tune-fraction 0.25`); full runs pending (see `docs/HANDOFF.md`)
+- [x] Tune models inside training folds (`--tuned --tune-fraction 0.25`): RF, LightGBM, XGBoost and CatBoost, both seasons
 - [x] Metrics and paired comparison: district bootstrap, Holm, McNemar (`src/crop/compare.py`, `scripts/06_compare.py`)
-- [~] Research-question runs (`results/rq/matrix.csv`): all tested on the dev sample; full runs pending (see `docs/HANDOFF.md`)
-- [~] Stretch: leave-one-province-out is in the run matrix (R21); stacking not planned
+- [x] Research-question runs (`results/rq/matrix.csv`): all 70 full runs done, comparisons in `results/rq/hypotheses.csv`
+- [x] Stretch: leave-one-province-out (R21); stacking not planned
 
 ## Phase 5 — Explainability + outputs (owner: ?)
-- [~] SHAP per class for each season's best model (focus: maize vs sugarcane, rice vs others in Kharif): `scripts/07_shap.py` written, not run yet
-- [~] Results tables + figures: `scripts/08_build_report.py` written and tested on dev results
+- [x] SHAP per class for tuned LightGBM, both seasons (`scripts/07_shap.py`, `results/rq/shap/`)
+- [x] Results tables + figures: `scripts/08_build_report.py`
 - [ ] Stretch: demonstration crop map for one well-sampled district (labelled as a demonstration)
-- [~] Final report (`docs/report_text.md` → `docs/final_report.pdf`): methods written, answers pending + released feature dataset + code
+- [~] Final report (`docs/report_text.md` → `docs/final_report.pdf` and `.docx`): built from the full results; team review and release of the feature dataset + code still open

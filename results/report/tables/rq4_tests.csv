@@ -1,0 +1,7 @@
+Season,Model,Δ macro-F1,95% CI,Δ accuracy,Result
+Rabi,LightGBM,+0.004,"[-0.003, +0.011]",-0.005,No clear difference
+Rabi,XGBoost,+0.005,"[-0.001, +0.012]",-0.003,No clear difference
+Rabi,CatBoost,+0.011,"[+0.005, +0.018]",+0.004,Supported
+Kharif,LightGBM,+0.032,"[+0.020, +0.044]",+0.001,Supported
+Kharif,XGBoost,+0.034,"[+0.023, +0.045]",+0.005,Supported
+Kharif,CatBoost,+0.034,"[+0.022, +0.043]",+0.005,Supported

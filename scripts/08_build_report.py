@@ -1,19 +1,25 @@
-"""Build docs/final_report.pdf from saved results only (never trains anything).
+"""Build docs/final_report.pdf and docs/final_report.docx from saved results only (never trains anything).
 
 Reads results/rq/runs/*, results/rq/hypotheses.csv (scripts/06_compare.py),
 results/rq/shap/* (scripts/07_shap.py) and the processed tables (for crop profiles).
-Writes tables to results/report/tables/, figures to results/report/figures/, then the PDF via headless Chrome.
+Writes tables to results/report/tables/, figures to results/report/figures/, then the PDF via headless Chrome
+and the Word version via python-docx.
 
 The written discussion lives in docs/report_text.md. Numbers in it are placeholders filled from the results:
   {{H1a.Kharif.delta}} {{H1a.Kharif.ci}} {{H1a.Kharif.p}} {{H1a.Kharif.p_holm}} {{H1a.Kharif.verdict}}
   {{H1b.both.delta}} ... (hypothesis id . season . field, from hypotheses.csv)
   {{run.Kharif_lightgbm_fused_series_district.f1}} / .f1_sd / .kappa / .acc   (fold mean / std)
   {{class.Kharif_lightgbm_fused_series_district.Maize}}                       (pooled F1 of a class)
+  {{hit.<run>.Millet}} {{n.<run>.Millet}} {{prec.<run>.Millet}} {{cm.<run>.<true>.<pred>}}  (pooled)
+Layout blocks (each on its own line):
+  {{figure:name|caption|width %}}  {{table:name|caption}}  {{authors:text}}  {{pagebreak}}
+Figures and tables are numbered in order; {{ref:figure:name}} / {{ref:table:name}} refer to them.
 A placeholder whose result does not exist yet renders as "[pending]", so the report can be built at any time.
 """
 
 import argparse
 import base64
+import calendar
 import html
 import re
 import shutil
@@ -30,6 +36,7 @@ import pandas as pd  # noqa: E402
 
 from crop.config import PROCESSED, ROOT  # noqa: E402
 from crop.gee_features import month_windows  # noqa: E402
+from crop.report_docx import write_docx  # noqa: E402
 from crop.runs import RQ_RESULTS  # noqa: E402
 
 SEASONS = ["Rabi", "Kharif"]
@@ -38,16 +45,18 @@ OUT = ROOT / "results" / "report"
 FIG, TAB = OUT / "figures", OUT / "tables"
 TEXT = ROOT / "docs" / "report_text.md"
 PDF = ROOT / "docs" / "final_report.pdf"
+DOCX = ROOT / "docs" / "final_report.docx"
 
 # Validated default palette (dataviz skill, light surface). Colour follows the entity, never its rank.
 INK, MUTED, GRID = "#191919", "#666666", "#e3e3e3"
 SENSOR_COLOR = {"fused": "#257de0", "s2": "#f47230", "s1": "#00b894"}
-SENSOR_NAME = {"fused": "S1 + S2", "s2": "S2 only", "s1": "S1 only"}
+SENSOR_NAME = {"fused": "Radar + optical", "s2": "Optical only", "s1": "Radar only"}
 MODEL_COLOR = {"rf": "#257de0", "lightgbm": "#f47230", "xgboost": "#00b894", "catboost": "#f2a600"}
 MODEL_NAME = {"rf": "Random Forest", "lightgbm": "LightGBM", "xgboost": "XGBoost", "catboost": "CatBoost"}
 CROP_COLOR = {"Maize": "#257de0", "Sugarcane": "#f47230"}
 BLUES = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
 PENDING = "[pending]"
+CLASS_NAME = {"builtup": "Built-up", "Rapeseed mustard": "Rapeseed/mustard"}
 
 plt.rcParams.update(
     {
@@ -71,6 +80,11 @@ plt.rcParams.update(
 
 
 # ---------------------------------------------------------------- reading results
+
+
+def nice(name: str) -> str:
+    """Class name as shown in the report."""
+    return CLASS_NAME.get(name, name[:1].upper() + name[1:])
 
 
 def run_id(season, model, sensors="fused", temporal="series", scheme="district") -> str:
@@ -126,6 +140,7 @@ def placeholder_values() -> dict[str, str]:
             continue
         key = f"{r.hypothesis}.{r.season}"
         values[f"{key}.delta"] = f"{r.macro_f1_delta:+.3f}"
+        values[f"{key}.size"] = f"{abs(r.macro_f1_delta):.3f}"
         values[f"{key}.ci"] = f"[{r.macro_f1_ci_low:+.3f}, {r.macro_f1_ci_high:+.3f}]"
         values[f"{key}.p"] = fmt_p(r.macro_f1_p)
         values[f"{key}.p_holm"] = fmt_p(r.p_holm) if pd.notna(r.p_holm) else "n/a"
@@ -140,6 +155,13 @@ def placeholder_values() -> dict[str, str]:
             values[f"run.{folder.name}.fit_s"] = f"{s['fit_s']:.0f}"
             for name, f1 in pooled_class_f1(folder.name).items():
                 values[f"class.{folder.name}.{name}"] = f"{f1:.2f}"
+            m = pd.read_csv(RUNS / folder.name / "confusion.csv", index_col=0)
+            for true in m.index:
+                values[f"n.{folder.name}.{true}"] = f"{m.loc[true].sum():,}"
+                values[f"hit.{folder.name}.{true}"] = f"{m.loc[true, true]:,}"
+                values[f"prec.{folder.name}.{true}"] = f"{m.loc[true, true] / max(m[true].sum(), 1):.0%}"
+                for pred in m.columns:
+                    values[f"cm.{folder.name}.{true}.{pred}"] = f"{m.loc[true, pred]:,}"
     return values
 
 
@@ -148,67 +170,100 @@ def fmt_p(p: float) -> str:
 
 
 def fill(text: str, values: dict[str, str]) -> str:
-    """Fill {{key}} placeholders; {{figure:x}} and {{table:x}} are left for markdown_to_html."""
+    """Fill {{key}} placeholders; layout blocks and references are left for parse_blocks."""
 
     def value(m: re.Match) -> str:
         key = m.group(1)
-        if key.startswith(("figure:", "table:")):
+        if key == "pagebreak" or key.startswith(("figure:", "table:", "ref:", "authors:")):
             return m.group(0)
         return values.get(key, PENDING)
 
     return re.sub(r"\{\{\s*([^}]+?)\s*\}\}", value, text)
 
 
-def markdown_to_html(text: str) -> str:
-    """Small converter for the report text: ## headings, paragraphs, '- ' bullets, **bold**, {{figure:x}}."""
-    blocks, out = re.split(r"\n\s*\n", text.strip()), []
-    for block in blocks:
-        block = block.strip()
-        if block.startswith("<!--"):
+def parse_blocks(text: str) -> list[dict]:
+    """Report text -> blocks shared by the PDF and Word writers; numbers figures and tables in order."""
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    labels: dict[str, str] = {}
+    for kind in ("figure", "table"):
+        for i, name in enumerate(re.findall(r"\{\{" + kind + r":([\w.-]+)", text), 1):
+            labels[f"{kind}:{name}"] = f"{kind.capitalize()} {i}"
+    # A reference to a missing figure or table is a mistake in the text, so it fails with a KeyError.
+    text = re.sub(r"\{\{ref:([\w:.-]+)\}\}", lambda m: labels[m.group(1)], text)
+    blocks = []
+    for raw in re.split(r"\n\s*\n", text.strip()):
+        block = raw.strip()
+        special = re.fullmatch(r"\{\{(\w+)(?::(.*))?\}\}", block, flags=re.S)
+        if not block:
             continue
-        figure = re.fullmatch(r"\{\{figure:([\w.-]+)\}\}", block)
-        table = re.fullmatch(r"\{\{table:([\w.-]+)\}\}", block)
-        if figure:
-            out.append(figure_html(figure.group(1)))
-            continue
-        if table:
-            out.append(table_html(table.group(1)))
-            continue
-        inline = html.escape(block)
-        inline = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", inline)
-        inline = re.sub(r"`(.+?)`", r"<code>\1</code>", inline)
-        if inline.startswith("# "):
-            out.append(f"<h1>{inline[2:]}</h1>")
-        elif inline.startswith("## "):
-            out.append(f"<h2>{inline[3:]}</h2>")
-        elif inline.startswith("### "):
-            out.append(f"<h3>{inline[4:]}</h3>")
-        elif all(line.startswith("- ") for line in inline.splitlines()):
-            items = "".join(f"<li>{line[2:]}</li>" for line in inline.splitlines())
-            out.append(f"<ul>{items}</ul>")
+        if special and special.group(1) in ("figure", "table"):
+            kind, parts = special.group(1), special.group(2).split("|")
+            name, caption = parts[0], parts[1]
+            entry = {"kind": kind, "caption": caption, "label": labels[f"{kind}:{name}"]}
+            path = FIG / f"{name}.png" if kind == "figure" else TAB / f"{name}.csv"
+            if not path.exists():
+                blocks.append({"kind": "text", "text": f"{entry['label']} ({name}): {PENDING}"})
+                continue
+            if kind == "figure":
+                entry |= {"path": path, "width": int(parts[2]) if len(parts) > 2 else 100}
+            else:
+                entry["frame"] = pd.read_csv(path, dtype=str).fillna("")
+            blocks.append(entry)
+        elif special:
+            blocks.append({"kind": special.group(1), "text": special.group(2) or ""})
+        elif heading := re.match(r"(#+) ", block):
+            level = len(heading.group(1)) - 1
+            kind = "heading" if level else "title"
+            blocks.append({"kind": kind, "level": level, "text": block[level + 2 :]})
+        elif all(line.startswith("- ") for line in block.splitlines()):
+            blocks.append({"kind": "bullets", "items": [line[2:] for line in block.splitlines()]})
         else:
-            out.append(f"<p>{inline}</p>")
+            blocks.append({"kind": "text", "text": " ".join(block.splitlines())})
+    return blocks
+
+
+def inline_html(text: str) -> str:
+    text = html.escape(text)
+    text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
+    text = re.sub(r"\*(.+?)\*", r"<i>\1</i>", text)
+    return re.sub(r"`(.+?)`", r"<code>\1</code>", text)
+
+
+def blocks_to_html(blocks: list[dict]) -> str:
+    out = []
+    for b in blocks:
+        kind = b["kind"]
+        if kind in ("figure", "table"):
+            caption = f"<b>{b['label']}.</b> {inline_html(b['caption'])}"
+        if kind == "figure":
+            data = base64.b64encode(b["path"].read_bytes()).decode()
+            image = f"<img style='width:{b['width']}%' src='data:image/png;base64,{data}'/>"
+            out.append(f"<figure>{image}<figcaption>{caption}</figcaption></figure>")
+        elif kind == "table":
+            long = " class='long'" if len(b["frame"]) > 30 else ""
+            out.append(f"<table{long}><caption>{caption}</caption>{table_html(b['frame'])}</table>")
+        elif kind == "title":
+            out.append(f"<h1>{inline_html(b['text'])}</h1>")
+        elif kind == "heading":
+            out.append(f"<h{b['level'] + 1}>{inline_html(b['text'])}</h{b['level'] + 1}>")
+        elif kind == "bullets":
+            out.append("<ul>" + "".join(f"<li>{inline_html(i)}</li>" for i in b["items"]) + "</ul>")
+        elif kind == "pagebreak":
+            out.append("<div class='break'></div>")
+        else:
+            css = " class='authors'" if kind == "authors" else ""
+            out.append(f"<p{css}>{inline_html(b['text'])}</p>")
     return "\n".join(out)
 
 
-def figure_html(name: str) -> str:
-    path = FIG / f"{name}.png"
-    if not path.exists():
-        return f"<p class='pending'>Figure {html.escape(name)}: {PENDING}</p>"
-    data = base64.b64encode(path.read_bytes()).decode()
-    return f"<figure><img src='data:image/png;base64,{data}'/></figure>"
+def table_html(table: pd.DataFrame) -> str:
+    def cell(value: str) -> str:
+        css = " class='short'" if len(value) <= 22 else ""
+        return f"<td{css}>{html.escape(value)}</td>"
 
-
-def table_html(name: str) -> str:
-    path = TAB / f"{name}.csv"
-    if not path.exists():
-        return f"<p class='pending'>Table {html.escape(name)}: {PENDING}</p>"
-    table = pd.read_csv(path).fillna("")
-    head = "".join(f"<th>{html.escape(str(c))}</th>" for c in table.columns)
-    rows = "".join(
-        "<tr>" + "".join(f"<td>{html.escape(str(v))}</td>" for v in row) + "</tr>" for row in table.to_numpy()
-    )
-    return f"<table><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table>"
+    head = "".join(f"<th>{html.escape(c)}</th>" for c in table.columns)
+    rows = "".join("<tr>" + "".join(cell(v) for v in row) + "</tr>" for row in table.to_numpy())
+    return f"<thead><tr>{head}</tr></thead><tbody>{rows}</tbody>"
 
 
 # ---------------------------------------------------------------- tables
@@ -252,7 +307,89 @@ def hypothesis_table() -> None:
         )
     frame = pd.DataFrame(rows)
     frame.to_csv(TAB / "hypotheses_all.csv", index=False)
-    frame[frame.Primary == "yes"].to_csv(TAB / "hypotheses_primary.csv", index=False)
+    comparison = {
+        "H1a": ("RQ1", "Radar + optical vs optical only"),
+        "H1b": ("RQ1", "Fusion gain, Kharif vs Rabi"),
+        "H2": ("RQ2", "Full season vs single image"),
+        "H3": ("RQ3", "Random vs district validation"),
+        "H4a": ("RQ4", "LightGBM vs Random Forest, tuned"),
+    }
+    primary = frame[frame.Primary == "yes"].sort_values("Hypothesis", kind="stable")
+    pd.DataFrame(
+        {
+            "RQ": primary.Hypothesis.map(lambda h: comparison[h][0]),
+            "Comparison": primary.Hypothesis.map(lambda h: comparison[h][1]),
+            "Season": primary.Season.replace("both", "Both"),
+            "Δ macro-F1": primary["Δ macro-F1"],
+            "95% CI": primary["95% CI (districts)"],
+            "p (Holm)": primary["p (Holm)"],
+            "Result": primary.Verdict.map(nice),
+        }
+    ).to_csv(TAB / "hypotheses_primary.csv", index=False)
+    models = {"H4a": "LightGBM", "H4-xgb": "XGBoost", "H4-cat": "CatBoost"}
+    out = []
+    for season in SEASONS:
+        for hid, name in models.items():
+            r = done[(done.hypothesis == hid) & (done.season == season)]
+            if len(r):
+                r = r.iloc[0]
+                out.append(
+                    {
+                        "Season": season,
+                        "Model": name,
+                        "Δ macro-F1": f"{r.macro_f1_delta:+.3f}",
+                        "95% CI": f"[{r.macro_f1_ci_low:+.3f}, {r.macro_f1_ci_high:+.3f}]",
+                        "Δ accuracy": f"{r.accuracy_delta:+.3f}",
+                        "Result": nice(r.verdict),
+                    }
+                )
+    pd.DataFrame(out).to_csv(TAB / "rq4_tests.csv", index=False)
+
+
+def data_tables() -> None:
+    rows = []
+    for season, window, dates in (
+        ("Rabi (winter)", "Nov 2022 – Apr 2023", "Mar 2023"),
+        ("Kharif (monsoon)", "May – Oct 2023", "Aug – Sep 2023"),
+    ):
+        table = pd.read_parquet(PROCESSED / f"{season.split()[0]}.parquet", columns=["district"])
+        rows.append(
+            {
+                "Season": season,
+                "Satellite window": window,
+                "Survey dates": dates,
+                "Points": f"{len(table):,}",
+                "Districts": table.district.nunique(),
+            }
+        )
+    pd.DataFrame(rows).to_csv(TAB / "dataset.csv", index=False)
+    groups = [
+        ("Monthly optical values", "13 bands and indices × 6 months", 78),
+        ("Monthly radar values", "3 bands × 6 months", 18),
+        ("Season statistics", "16 bands × 6 (min, max, mean, SD, amplitude, slope)", 96),
+        ("Local variation", "Spread of NDVI within the 20 m circle", 1),
+    ]
+    pd.DataFrame(groups, columns=["Group", "Content", "Features"]).to_csv(TAB / "features.csv", index=False)
+
+
+def all_runs_table() -> None:
+    sensors = {"fused": "Radar + optical", "s2": "Optical", "s1": "Radar"}
+    windows = {"series": "Full season", "month": "Survey month", "single": "Single image"}
+    rows = []
+    for r in pd.read_csv(RQ_RESULTS / "matrix.csv").itertuples():
+        model = r.model + ("-tuned" if r.tuned else "")
+        row = {
+            "Model": MODEL_NAME[r.model] + (" (tuned)" if r.tuned else ""),
+            "Sensors": sensors[r.sensors],
+            "Window": windows.get(r.temporal, f"First {r.temporal[-1]} mo."),
+            "Folds": r.scheme.capitalize(),
+        }
+        for season in SEASONS:
+            s = summary(run_id(season, model, r.sensors, r.temporal, r.scheme))
+            row[f"{season} F1"] = fmt(s, "f1")
+            row[f"{season} κ"] = PENDING if s is None else f"{s['kappa']:.3f}"
+        rows.append(row)
+    pd.DataFrame(rows).to_csv(TAB / "all_runs.csv", index=False)
 
 
 def model_table(name: str, rows: list[tuple[str, str]]) -> None:
@@ -269,44 +406,46 @@ def model_table(name: str, rows: list[tuple[str, str]]) -> None:
 
 
 def all_tables() -> None:
+    sensors = SENSOR_NAME
     model_table(
         "rq1_sensors",
-        [(f"LightGBM, {SENSOR_NAME[s]}", "{season}_lightgbm_" + s + "_series_district") for s in SENSOR_NAME]
-        + [
-            (f"Random Forest, {SENSOR_NAME[s]}", "{season}_rf_" + s + "_series_district") for s in SENSOR_NAME
+        [
+            (f"{MODEL_NAME[m]}, {sensors[s].lower()}", "{season}_" + m + "_" + s + "_series_district")
+            for m in ("lightgbm", "rf")
+            for s in ("s1", "s2", "fused")
         ],
     )
     model_table(
         "rq2_temporal",
         [
-            (f"{SENSOR_NAME[s]}, {label}", "{season}_lightgbm_" + s + "_" + t + "_district")
-            for s in ("fused", "s2", "s1")
+            (f"{sensors[s]}, {label}", "{season}_lightgbm_" + s + "_" + t + "_district")
+            for s in ("s2", "fused")
             for t, label in (
                 ("single", "single image"),
-                ("month", "survey-month composite"),
-                ("series", "season series"),
+                ("month", "survey month"),
+                ("series", "full season"),
             )
         ],
     )
     model_table(
         "rq3_schemes",
         [
-            ("LightGBM S1 + S2, district folds", "{season}_lightgbm_fused_series_district"),
-            ("LightGBM S1 + S2, random folds", "{season}_lightgbm_fused_series_random"),
-            ("LightGBM S1 + S2, leave one province out", "{season}_lightgbm_fused_series_province"),
-            ("LightGBM S2 only, district folds", "{season}_lightgbm_s2_series_district"),
-            ("LightGBM S2 only, random folds", "{season}_lightgbm_s2_series_random"),
-            ("Random Forest S1 + S2, district folds", "{season}_rf_fused_series_district"),
-            ("Random Forest S1 + S2, random folds", "{season}_rf_fused_series_random"),
+            ("LightGBM, random folds", "{season}_lightgbm_fused_series_random"),
+            ("LightGBM, district folds", "{season}_lightgbm_fused_series_district"),
+            ("LightGBM, leave one province out", "{season}_lightgbm_fused_series_province"),
+            ("Random Forest, random folds", "{season}_rf_fused_series_random"),
+            ("Random Forest, district folds", "{season}_rf_fused_series_district"),
         ],
     )
     rows = []
     for m in MODEL_NAME:
-        rows.append((f"{MODEL_NAME[m]}, fixed settings", "{season}_" + m + "_fused_series_district"))
-        rows.append((f"{MODEL_NAME[m]}, tuned in folds", "{season}_" + m + "-tuned_fused_series_district"))
+        rows.append((f"{MODEL_NAME[m]}, fixed", "{season}_" + m + "_fused_series_district"))
+        rows.append((f"{MODEL_NAME[m]}, tuned", "{season}_" + m + "-tuned_fused_series_district"))
     model_table("rq4_models", rows)
     hypothesis_table()
     final_class_table()
+    data_tables()
+    all_runs_table()
 
 
 def final_model(season: str) -> str:
@@ -315,42 +454,24 @@ def final_model(season: str) -> str:
 
 
 def final_class_table() -> None:
+    """Pooled F1 per class of the four tuned models."""
     for season in SEASONS:
-        rid = final_model(season)
-        if not exists(rid):
+        n = support(final_model(season))
+        if n is None:
             continue
-        classes = pd.read_csv(RUNS / rid / "per_class.csv")
-        pooled = pooled_class_f1(rid)
-        n = support(rid)
-        table = (
-            classes.groupby("class")[["precision", "recall"]]
-            .mean()
-            .assign(f1=pooled, support=n)
-            .dropna(subset=["support"])
-            .sort_values("support", ascending=False)
-        )
-        table = table.reset_index().rename(
-            columns={
-                "class": "Class",
-                "f1": "F1 (pooled)",
-                "precision": "Precision (fold mean)",
-                "recall": "Recall (fold mean)",
-                "support": "Points",
-            }
-        )
-        for c in ("F1 (pooled)", "Precision (fold mean)", "Recall (fold mean)"):
-            table[c] = table[c].map("{:.2f}".format)
-        table["Points"] = table["Points"].astype(int)
-        table[["Class", "Points", "F1 (pooled)", "Precision (fold mean)", "Recall (fold mean)"]].to_csv(
-            TAB / f"final_per_class_{season}.csv", index=False
-        )
+        table = pd.DataFrame({"Class": n.index.map(nice), "Points": n.map("{:,}".format)}, index=n.index)
+        for m, label in MODEL_NAME.items():
+            f1 = pooled_class_f1(run_id(season, f"{m}-tuned"))
+            table[label] = PENDING if f1 is None else f1.reindex(n.index).map("{:.2f}".format)
+        order = n.sort_values(ascending=False).index
+        table.loc[order].to_csv(TAB / f"final_per_class_{season}.csv", index=False)
 
 
 # ---------------------------------------------------------------- figures
 
 
 def save(fig, name: str) -> None:
-    fig.savefig(FIG / f"{name}.png", bbox_inches="tight", facecolor="white")
+    fig.savefig(FIG / f"{name}.png", bbox_inches="tight", facecolor="white", dpi=220)
     plt.close(fig)
 
 
@@ -395,7 +516,7 @@ def fig_rq1() -> None:
         save(fig, "rq1_sensors")
     plt.close(fig)
 
-    fig, axes = plt.subplots(1, 2, figsize=(8, 4.6))
+    fig, axes = plt.subplots(1, 2, figsize=(8, 4.0))
     have = False
     for ax, season in zip(axes, SEASONS, strict=True):
         a, b = pooled_class_f1(run_id(season, "lightgbm")), pooled_class_f1(run_id(season, "lightgbm", "s2"))
@@ -403,14 +524,15 @@ def fig_rq1() -> None:
             ax.set_visible(False)
             continue
         have = True
-        delta = (a - b).dropna().sort_values()
+        delta = (a - b).dropna().sort_values().rename(index=nice)
         colors = [SENSOR_COLOR["fused"] if d >= 0 else SENSOR_COLOR["s2"] for d in delta]
         ax.barh(delta.index, delta.to_numpy(), color=colors, height=0.65)
         ax.axvline(0, color=MUTED, linewidth=0.8)
         ax.grid(axis="x", color=GRID)
         ax.grid(axis="y", visible=False)
-        ax.set_title(f"{season}: F1 change from adding S1", color=INK, fontsize=10, loc="left")
-        ax.set_xlabel("F1 (S1 + S2) − F1 (S2 only)")
+        ax.set_title(f"{season}", color=INK, fontsize=10, loc="left")
+        ax.set_xlabel("Change in F1")
+    fig.tight_layout()
     if have:
         save(fig, "rq1_per_class")
     plt.close(fig)
@@ -471,7 +593,7 @@ def fig_rq2() -> None:
         survey = {"Rabi": ["m03"], "Kharif": ["m08", "m09"]}[season]
         for tag in survey:
             ax.axvline(tags.index(tag) + 1, color=MUTED, linestyle=":", linewidth=1)
-        ax.text(tags.index(survey[0]) + 1, 0.04, " survey", color=MUTED, fontsize=8)
+        ax.text(tags.index(survey[0]) + 1, 0.93, "survey ", color=MUTED, fontsize=8, ha="right")
         ax.set_xticks(range(1, 7), [t.replace("m", "") for t in tags])
         ax.set_xlabel("Last month used (calendar month)")
         ax.set_title(season, color=INK, fontsize=10, loc="left")
@@ -544,7 +666,7 @@ def fig_rq3() -> None:
         ax.scatter(
             by.lon,
             by.lat,
-            s=np.sqrt(by.n) * 4,
+            s=np.sqrt(by.n) * 2.2,
             c=[BLUES[min(i + 1, 6)] for i in level],
             edgecolor="white",
             linewidth=1.5,
@@ -555,10 +677,12 @@ def fig_rq3() -> None:
                 (r.lon, r.lat),
                 fontsize=7,
                 color=INK,
-                xytext=(4, -8),
+                xytext=(22, 9 if r.lat > by.lat.median() else -5),
                 textcoords="offset points",
+                arrowprops={"arrowstyle": "-", "color": MUTED, "linewidth": 0.7},
+                bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.8, "pad": 0.8},
             )
-        ax.set_title(f"{season}: accuracy per held-out district", color=INK, fontsize=10, loc="left")
+        ax.set_title(f"{season}", color=INK, fontsize=10, loc="left")
         ax.set_xlabel("Longitude")
         ax.grid(axis="both", color=GRID)
     axes[0].set_ylabel("Latitude")
@@ -607,6 +731,16 @@ def fig_rq4() -> None:
     if have:
         save(fig, "rq4_models")
     plt.close(fig)
+
+
+def feature_name(column: str) -> str:
+    """s2_ndvi_m08 -> 'NDVI, Aug'; s2_b12_mean -> 'B12, season mean'."""
+    sensor, rest = column.split("_", 1)
+    band, stat = rest.rsplit("_", 1)
+    months = dict(zip("01 02 03 04 05 06 07 08 09 10 11 12".split(), calendar.month_abbr[1:], strict=True))
+    period = months.get(stat[1:], "") if re.fullmatch(r"m\d\d", stat) else f"season {stat}"
+    band = {"vh_vv": "VH − VV", "ndvi_buffer": "NDVI in circle"}.get(band, band.upper())
+    return f"{band}, {period}"
 
 
 def fig_shap() -> None:
@@ -662,18 +796,15 @@ def fig_shap() -> None:
             colors = [
                 SENSOR_COLOR["s1"] if f.startswith("s1_") else SENSOR_COLOR["s2"] for f in contrast.feature
             ]
-            ax.barh(contrast.feature, contrast.value, color=colors, height=0.65)
+            ax.barh(contrast.feature.map(feature_name), contrast.value, color=colors, height=0.65)
             ax.grid(axis="x", color=GRID)
             ax.grid(axis="y", visible=False)
             ax.set_xlabel("Mean |SHAP difference| (log-odds, sugarcane vs maize)")
-            ax.set_title(
-                f"{season}: features that separate maize from sugarcane", color=INK, fontsize=10, loc="left"
-            )
-            ax.legend(
-                handles=[plt.Rectangle((0, 0), 1, 1, color=SENSOR_COLOR[s]) for s in ("s2", "s1")],
-                labels=["Sentinel-2", "Sentinel-1"],
-                loc="lower right",
-            )
+            ax.set_title(f"{season}", color=INK, fontsize=10, loc="left")
+            shown = [s for s in ("s2", "s1") if contrast.feature.str.startswith(s).any()]
+            names = {"s2": "Sentinel-2", "s1": "Sentinel-1"}
+            handles = [plt.Rectangle((0, 0), 1, 1, color=SENSOR_COLOR[s]) for s in shown]
+            ax.legend(handles, [names[s] for s in shown], loc="lower right")
             save(fig, f"shap_maize_sugarcane_{season}")
 
 
@@ -741,7 +872,7 @@ def fig_confusion() -> None:
         if not exists(rid):
             continue
         m = pd.read_csv(RUNS / rid / "confusion.csv", index_col=0)
-        share = m.div(m.sum(axis=1), axis=0).fillna(0)
+        share = m.div(m.sum(axis=1), axis=0).fillna(0).rename(index=nice, columns=nice)
         from matplotlib.colors import LinearSegmentedColormap
 
         fig, ax = plt.subplots(figsize=(6.4, 5.6))
@@ -766,7 +897,7 @@ def fig_confusion() -> None:
         ax.grid(False)
         ax.set_xlabel("Predicted")
         ax.set_ylabel("True (row share)")
-        ax.set_title(f"{season}: confusion matrix, {rid}", color=INK, fontsize=9, loc="left")
+        ax.set_title(season, color=INK, fontsize=10, loc="left")
         save(fig, f"confusion_{season}")
 
 
@@ -774,24 +905,37 @@ def fig_confusion() -> None:
 
 
 CSS = f"""
-@page {{ size: A4; margin: 16mm 15mm; }}
-body {{ font-family: Helvetica, Arial, sans-serif; color: {INK}; font-size: 10pt; line-height: 1.45; }}
-h1 {{ font-size: 20pt; margin: 0 0 4px; }} h2 {{ font-size: 14pt; margin: 22px 0 6px; padding-bottom: 3px;
-  border-bottom: 1px solid {GRID}; page-break-after: avoid; }} h3 {{ font-size: 11pt; margin: 14px 0 4px; }}
-p, li {{ margin: 0 0 7px; }} ul {{ padding-left: 18px; }}
-figure {{ margin: 8px 0 12px; page-break-inside: avoid; }} img {{ max-width: 100%; }}
-table {{ border-collapse: collapse; width: 100%; font-size: 8.3pt; margin: 6px 0 12px;
-  page-break-inside: avoid; }}
-th, td {{ border-bottom: 1px solid {GRID}; padding: 3px 5px; text-align: left; }}
-th {{ color: {MUTED}; font-weight: 600; }} code {{ font-size: 8.5pt; }} .pending {{ color: {MUTED}; }}
+@page {{ size: A4; margin: 18mm 22mm;
+  @bottom-center {{ content: counter(page); font: 9pt Carlito, Calibri; }} }}
+body {{ font-family: Carlito, Calibri, Arial, sans-serif; color: {INK}; font-size: 11pt; line-height: 1.33; }}
+h1 {{ font-size: 20pt; line-height: 1.2; text-align: center; margin: 0 0 10px; }}
+h2 {{ font-size: 15pt; color: #1757ac; margin: 20px 0 6px; }}
+h3 {{ font-size: 12.5pt; color: #1757ac; margin: 15px 0 4px; }}
+h2, h3 {{ break-after: avoid; }}
+p, li {{ margin: 0 0 7px; orphans: 2; widows: 2; }} ul {{ padding-left: 20px; margin: 0 0 8px; }}
+.authors {{ text-align: center; margin: 0 0 3px; }} .break {{ break-after: page; }}
+figure {{ margin: 10px 0 14px; text-align: center; break-inside: avoid; }}
+figcaption, caption {{ font-size: 9.5pt; color: #555555; }}
+figcaption {{ margin-top: 4px; }} caption {{ text-align: left; margin-bottom: 4px; break-after: avoid; }}
+table {{ border-collapse: collapse; width: 100%; font-size: 9pt; margin: 10px 0 14px; break-inside: avoid; }}
+table.long {{ font-size: 8pt; break-inside: auto; }} tr {{ break-inside: avoid; }}
+th, td {{ border-bottom: 1px solid #dddddd; padding: 3px 6px; text-align: left; }}
+.short {{ white-space: nowrap; }}
+.long td, .long th {{ padding: 2px 4px; white-space: nowrap; }}
+thead tr:first-child th {{ border-top: 1.2px solid #555555; border-bottom: 1.2px solid #555555; }}
+tbody tr:last-child td {{ border-bottom: 1.2px solid #555555; }}
+code {{ font-size: 9.5pt; }}
 """
 
 
-def build_page() -> str:
-    text = TEXT.read_text() if TEXT.exists() else "# Report\n\nWrite docs/report_text.md."
-    body = markdown_to_html(fill(text, placeholder_values()))
-    head = f"<head><meta charset='utf-8'><style>{CSS}</style></head>"
-    return f"<!DOCTYPE html><html>{head}<body>{body}</body></html>"
+def build_blocks() -> list[dict]:
+    return parse_blocks(fill(TEXT.read_text(), placeholder_values()))
+
+
+def build_page(blocks: list[dict]) -> str:
+    title = html.escape(next(b["text"] for b in blocks if b["kind"] == "title"))
+    head = f"<head><meta charset='utf-8'><title>{title}</title><style>{CSS}</style></head>"
+    return f"<!DOCTYPE html><html lang='en'>{head}<body>{blocks_to_html(blocks)}</body></html>"
 
 
 def main() -> None:
@@ -799,15 +943,18 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
-        "--html-only", action="store_true", help="write results/report/report.html, skip the PDF"
+        "--html-only",
+        action="store_true",
+        help="write results/report/report.html, skip the PDF and Word files",
     )
     parser.add_argument("--dev", action="store_true", help="test the layout on the development-sample runs")
     args = parser.parse_args()
-    global RUNS, OUT, FIG, TAB, PDF
+    global RUNS, OUT, FIG, TAB, PDF, DOCX
     if args.dev:
         RUNS = RQ_RESULTS / "dev" / "runs"
         OUT = RQ_RESULTS / "dev" / "report"
         FIG, TAB, PDF = OUT / "figures", OUT / "tables", OUT / "report_dev.pdf"
+        DOCX = OUT / "report_dev.docx"
     FIG.mkdir(parents=True, exist_ok=True)
     TAB.mkdir(parents=True, exist_ok=True)
     all_tables()
@@ -822,12 +969,16 @@ def main() -> None:
         fig_confusion,
     ):
         make()
-    page = build_page()
+    blocks = build_blocks()
+    page = build_page(blocks)
     (OUT / "report.html").write_text(page)
     pending = page.count(PENDING)
     if args.html_only:
         print(f"wrote {OUT / 'report.html'} ({pending} pending values)")
         return
+    authors = next(b["text"] for b in blocks if b["kind"] == "authors")
+    write_docx(blocks, DOCX, next(b["text"] for b in blocks if b["kind"] == "title"), authors)
+    print(f"wrote {DOCX}")
     chrome = shutil.which("google-chrome") or shutil.which("chromium")
     if not chrome:
         raise SystemExit("needs google-chrome or chromium for the PDF; use --html-only")

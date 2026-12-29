@@ -1,0 +1,5 @@
+Group,Content,Features
+Monthly optical values,13 bands and indices × 6 months,78
+Monthly radar values,3 bands × 6 months,18
+Season statistics,"16 bands × 6 (min, max, mean, SD, amplitude, slope)",96
+Local variation,Spread of NDVI within the 20 m circle,1
