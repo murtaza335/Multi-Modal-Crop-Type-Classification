@@ -976,7 +976,9 @@ def main() -> None:
     if args.html_only:
         print(f"wrote {OUT / 'report.html'} ({pending} pending values)")
         return
-    authors = next(b["text"] for b in blocks if b["kind"] == "authors")
+    # File metadata lists the names only: lines with registration numbers, numbers removed.
+    names = [b["text"] for b in blocks if b["kind"] == "authors" and re.search(r"\(\d+\)", b["text"])]
+    authors = re.sub(r" \(\d+\)", "", " · ".join(names))
     write_docx(blocks, DOCX, next(b["text"] for b in blocks if b["kind"] == "title"), authors)
     print(f"wrote {DOCX}")
     chrome = shutil.which("google-chrome") or shutil.which("chromium")

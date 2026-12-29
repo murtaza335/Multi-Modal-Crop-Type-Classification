@@ -2,7 +2,9 @@
 
 <!-- Source of docs/final_report.pdf and docs/final_report.docx. Values in double braces are filled from results files by scripts/08_build_report.py; do not type results by hand. -->
 
-{{authors:Muhammad Murtaza · Huzaifa Naeem · Ayan ur Rehman · Hammad Asim Kayani}}
+{{authors:Muhammad Murtaza (503477) · Huzaifa Naeem (508819)}}
+
+{{authors:Ayan ur Rehman (518151) · Hammad Asim Kayani (513776)}}
 
 {{authors:Machine Learning Project · Final Report · December 2026}}
 
